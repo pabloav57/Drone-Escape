@@ -43,6 +43,7 @@ public class BuildingSpawner : MonoBehaviour
     private float difficultyMultiplier = 1f;
     private int selectedGameMode;
     private Material[] buildingMaterials;
+    private MaterialPropertyBlock facadeProperties;
 
     void Start()
     {
@@ -251,8 +252,14 @@ public class BuildingSpawner : MonoBehaviour
         if (buildingMaterials != null && buildingMaterials.Length > 0)
         {
             int materialIndex = Mathf.Abs(Mathf.RoundToInt((building.transform.position.x * 3f) + (building.transform.position.z * 0.1f))) % buildingMaterials.Length;
-            renderer.material = buildingMaterials[materialIndex];
-            renderer.material.mainTextureScale = new Vector2(Mathf.Max(1f, width * 0.12f), Mathf.Max(1f, height * 0.18f));
+            renderer.sharedMaterial = buildingMaterials[materialIndex];
+
+            // La escala de la textura va por edificio sin clonar el material (renderer.material crea una copia cada vez).
+            Vector4 textureScale = new Vector4(Mathf.Max(1f, width * 0.12f), Mathf.Max(1f, height * 0.18f), 0f, 0f);
+            facadeProperties ??= new MaterialPropertyBlock();
+            facadeProperties.SetVector("_BaseMap_ST", textureScale); // URP
+            facadeProperties.SetVector("_MainTex_ST", textureScale); // Shader Standard
+            renderer.SetPropertyBlock(facadeProperties);
         }
     }
 

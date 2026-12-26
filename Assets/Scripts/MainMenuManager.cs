@@ -587,6 +587,17 @@ public class MainMenu : MonoBehaviour
             buttonText.alignment = TextAnchor.MiddleCenter;
             buttonText.color = new Color(0.9f, 0.96f, 1f, 1f);
         }
+
+        TMP_Text buttonLabel = controlButton.GetComponentInChildren<TMP_Text>(true);
+        if (buttonLabel != null)
+        {
+            buttonLabel.text = "Cambiar control";
+            buttonLabel.enableAutoSizing = false;
+            buttonLabel.fontSize = 18f;
+            buttonLabel.fontStyle = FontStyles.Bold;
+            buttonLabel.alignment = TextAlignmentOptions.Center;
+            buttonLabel.color = new Color(0.9f, 0.96f, 1f, 1f);
+        }
     }
 
     private void StylePursuitToggleButton()
@@ -677,6 +688,21 @@ public class MainMenu : MonoBehaviour
             }
 
             Button button = texts[i].GetComponentInParent<Button>(true);
+            if (button != null)
+            {
+                return button;
+            }
+        }
+
+        TMP_Text[] tmpTexts = FindObjectsByType<TMP_Text>(FindObjectsInactive.Include);
+        for (int i = 0; i < tmpTexts.Length; i++)
+        {
+            if (tmpTexts[i] == null || tmpTexts[i].text != textValue)
+            {
+                continue;
+            }
+
+            Button button = tmpTexts[i].GetComponentInParent<Button>(true);
             if (button != null)
             {
                 return button;

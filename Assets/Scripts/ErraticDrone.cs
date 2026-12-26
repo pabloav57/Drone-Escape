@@ -6,6 +6,7 @@ public class ErraticDroneMovement : MonoBehaviour
     public Transform targetDrone;
     public float verticalAmplitude = 3f;
     public float verticalSpeed = 1f;
+    public float verticalChaseSpeed = 4f;
     public bool destabilizesTarget = true;
     public float destabilizeRadius = 8f;
     public float destabilizeStrength = 0.42f;
@@ -16,7 +17,7 @@ public class ErraticDroneMovement : MonoBehaviour
     public float retreatSpeedMultiplier = 1.6f;
 
     private Vector3 targetPosition;
-    private float startY;
+    private float baseY;
     private float pursuitStartTime;
     private float nextDestabilizeTime;
     private DroneController targetController;
@@ -27,7 +28,7 @@ public class ErraticDroneMovement : MonoBehaviour
 
     void Start()
     {
-        startY = transform.position.y;
+        baseY = transform.position.y;
         pursuitStartTime = Time.time;
         ConfigureAsHazard();
         SetUpMovement();
@@ -125,7 +126,18 @@ public class ErraticDroneMovement : MonoBehaviour
             transform.Translate(Vector3.back * speed * retreatSpeedMultiplier * Time.deltaTime, Space.World);
         }
 
-        float newY = startY + Mathf.Sin(Time.time * verticalSpeed) * verticalAmplitude;
+        if (IsThreatActive)
+        {
+            // Sigue la altura del objetivo, más despacio que el jugador para poder esquivarlo.
+            baseY = Mathf.MoveTowards(baseY, targetDrone.position.y, verticalChaseSpeed * Time.deltaTime);
+        }
+
+        float newY = baseY + Mathf.Sin(Time.time * verticalSpeed) * verticalAmplitude;
+        if (IsThreatActive && targetController != null)
+        {
+            newY = Mathf.Max(newY, targetController.minHeight);
+        }
+
         transform.position = new Vector3(transform.position.x, newY, transform.position.z);
         if (IsThreatActive)
         {

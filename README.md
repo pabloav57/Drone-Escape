@@ -2,73 +2,99 @@
 
 ## Descripción
 
-Este es un sencillo juego de drones desarrollado en Unity. El jugador controla un dron que puede moverse en diferentes direcciones mientras evita obstáculos. Cuando el dron choca, aparece un menú de "Game Over" desde donde puede reiniciarse el juego.
+Este es un sencillo juego de drones desarrollado en Unity. El jugador controla un dron que avanza por una ciudad esquivando edificios y otros drones. Al chocar, aparece un menú de "Game Over" desde donde se puede reiniciar la partida, volver al menú principal o salir.
 
 ## Características
 
-- Movimiento del dron: El dron puede moverse lateralmente y verticalmente utilizando las teclas del teclado.
+- Cuatro niveles de dificultad: Fácil, Normal, Difícil e Imposible.
 
-- Colisiones: El juego detecta colisiones con obstáculos y edificios.
+- Modos de juego: Clásico, Zen (más tranquilo) y Rush (más rápido).
 
-- Menú de Game Over: Al chocar, se muestra un menú que permite reiniciar el juego con el tiempo.
+- Modo Persecución: se activa con un botón del menú principal. Un dron perseguidor intenta desestabilizarte.
 
-- Sistema de pausado: El juego se detiene al mostrar el menú de Game Over.
+- Seis skins para el dron: Clásico, Naranja, Verde, Azul, Negro y Blanco y Negro.
+
+- Puntuación por obstáculos superados, con récord guardado entre partidas.
+
+- Objetivo en cada partida: superar un número de obstáculos o aguantar un tiempo determinado.
+
+- El escenario cambia según la puntuación: Verde, Carretera, Desierto y Nocturno.
+
+- Cuenta atrás al empezar, menú de pausa y sonidos.
 
 ## Controles
 
-- Movimiento horizontal: Teclas A (izquierda) y D (derecha) o las flechas del teclado.
+- Movimiento horizontal: teclas A (izquierda) y D (derecha) o flechas izquierda y derecha.
 
-- Movimiento vertical: Teclas W (arriba) y S (abajo) o las flechas del teclado.
+- Movimiento vertical: teclas W (arriba) y S (abajo) o flechas arriba y abajo.
 
-- Reiniciar el juego: Clic en el botón "Restart" en el menú de Game Over.
+- Pausar y reanudar: tecla ESC.
+
+- Reiniciar tras un "Game Over": Espacio, Enter o el botón "Reintentar".
+
+- En móviles con giroscopio, el dron se controla girando el dispositivo.
 
 ## Requisitos
 
-Unity 2021.3 o superior.
-
-TextMeshPro instalado (puede sustituirse por otro sistema de texto si se prefiere).
+Unity 6 (versión 6000.4.3f1).
 
 ## Estructura del Proyecto
 
-### Scripts:
+### Escenas (`Assets/Scenes`)
 
-DroneController: Controla el movimiento del dron y detecta colisiones.
+- `MainScene`: menú principal.
 
-GameController: Gestiona el estado del juego y el menú de Game Over.
+- `GameScene`: partida.
 
-Assets:
+### Scripts (`Assets/Scripts`)
 
-Prefabs para el dron, obstáculos y otros elementos del entorno.
+- `MainMenuManager`: menú principal y ajustes de la partida.
 
-Canvas para el menú de Game Over.
+- `GameController`: estado del juego, puntuación, objetivos, interfaz y menús.
+
+- `DroneController`: movimiento del dron, colisiones y skins.
+
+- `ObstacleSpawner` y `ObstacleMovement`: generación y movimiento de los obstáculos.
+
+- `ErraticDrone`: comportamiento del dron perseguidor.
+
+- `BuildingSpawner`: generación de los edificios.
+
+- `CameraFollow`: seguimiento de la cámara y efecto de choque.
+
+- `EnvironmentStyler`: cielo, niebla, iluminación y suelo.
+
+- `MovementSoundController` y `SpaceSoundController`: sonidos del dron.
+
+- `Terrain`: generación del terreno.
 
 ## Instalación y Ejecución
 
-Clona este repositorio o descarga el código.
+1. Clona este repositorio o descarga el código.
 
-Abre el proyecto en Unity.
+2. Abre el proyecto en Unity.
 
-Asegúrate de tener TextMeshPro importado desde el gestor de paquetes de Unity.
+3. Abre la escena `Assets/Scenes/MainScene.unity`.
 
-Ejecuta el juego desde el editor de Unity presionando el botón de Play.
+4. Pulsa el botón Play del editor.
 
 ## Personalización
 
-Velocidad del dron: Se puede ajustar en el componente DroneController cambiando los valores de lateralSpeed y verticalSpeed.
+- Velocidad del dron: en `GameScene`, ajusta `Lateral Speed`, `Vertical Speed` y `Forward Speed` en el componente `DroneController` del dron.
 
-Texto del Game Over: Modifica el texto en el componente TextMeshPro dentro del Canvas del menú de Game Over.
+- Textos de pausa y "Game Over": se generan en `GameController.cs`.
 
-Diseño del menú: Personaliza el Canvas y sus elementos gráficos para adaptarlos a tus necesidades.
+- Diseño del menú principal: se aplica desde `MainMenuManager.cs`.
 
 ## Futuras Mejoras
 
-Añadir niveles o un sistema de puntuación.
+- Añadir nuevos niveles.
 
-Implementar efectos de sonido y música.
+- Añadir música.
 
-Mejorar los gráficos y animaciones del dron.
+- Mejorar los gráficos y animaciones del dron.
 
-Habilitar soporte para controladores externos.
+- Habilitar soporte para controladores externos.
 
 ## Contribuciones
 

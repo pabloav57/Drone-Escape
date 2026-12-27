@@ -312,7 +312,12 @@ public class GameController : MonoBehaviour
     public void ExitGame()
     {
         Time.timeScale = 1f;
+#if UNITY_EDITOR
+        // Application.Quit no hace nada en el editor: se detiene el modo Play.
+        EditorApplication.isPlaying = false;
+#else
         Application.Quit();
+#endif
     }
 
     public void ReturnToMainMenu()
@@ -1133,7 +1138,7 @@ public class GameController : MonoBehaviour
             containerRect.anchorMax = new Vector2(0.5f, 0.5f);
             containerRect.pivot = new Vector2(0.5f, 0.5f);
             containerRect.anchoredPosition = new Vector2(0f, -150f);
-            containerRect.sizeDelta = new Vector2(620f, 58f);
+            containerRect.sizeDelta = new Vector2(580f, 58f);
 
             HorizontalLayoutGroup layout = containerRect.GetComponent<HorizontalLayoutGroup>();
             if (layout != null)
@@ -1227,8 +1232,8 @@ public class GameController : MonoBehaviour
             layoutElement = button.gameObject.AddComponent<LayoutElement>();
         }
 
-        layoutElement.minWidth = 150f;
-        layoutElement.preferredWidth = 150f;
+        layoutElement.minWidth = 134f;
+        layoutElement.preferredWidth = 134f;
         layoutElement.minHeight = 52f;
         layoutElement.preferredHeight = 52f;
 

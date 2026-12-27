@@ -12,6 +12,9 @@ public class DroneController : MonoBehaviour
     public float lateralSpeed = 5f;
     public float verticalSpeed = 5f;
     public float forwardSpeed = 8f;
+    [Tooltip("Multiplicador de velocidad de avance mientras mantienes pulsado Espacio.")]
+    [Min(1f)] public float turboMultiplier = 1.75f;
+
     public float tiltAngle = 30f;
     public float tiltSmoothness = 8f;
     public float movementSmoothness = 10f;
@@ -49,6 +52,9 @@ public class DroneController : MonoBehaviour
     public SpaceSoundController spaceSoundController;
     public MovementSoundController movementSoundController;
     public GameController gameController;
+
+    public float MaxForwardSpeed => forwardSpeed * Mathf.Max(1f, turboMultiplier);
+    public bool TurboActive { get; private set; }
 
     void Start()
     {
@@ -118,6 +124,7 @@ public class DroneController : MonoBehaviour
     {
         if (isColliding || (gameController != null && !gameController.IsPlaying))
         {
+            TurboActive = false;
             flightTouchId = -1;
             RecenterGyroscope();
             movementSoundController?.StopMovementSounds();
@@ -142,6 +149,7 @@ public class DroneController : MonoBehaviour
                 break;
         }
 
+        TurboActive = Keyboard.current?.spaceKey.isPressed == true;
         HandleMovementSounds(pilotInput.x, pilotInput.y);
     }
 
@@ -185,6 +193,7 @@ public class DroneController : MonoBehaviour
         }
 
         isColliding = true;
+        TurboActive = false;
         movementSoundController?.StopMovementSounds();
         spaceSoundController?.StopSpaceSound();
         cameraFollow?.PlayCrashFeedback();
@@ -324,7 +333,8 @@ public class DroneController : MonoBehaviour
 
     private void MoveDrone(Vector2 input)
     {
-        Vector3 targetVelocity = new Vector3(input.x * lateralSpeed, input.y * verticalSpeed, forwardSpeed);
+        float speed = TurboActive ? MaxForwardSpeed : forwardSpeed;
+        Vector3 targetVelocity = new Vector3(input.x * lateralSpeed, input.y * verticalSpeed, speed);
         smoothedVelocity = Vector3.Lerp(smoothedVelocity, targetVelocity, movementSmoothness * Time.fixedDeltaTime);
 
         Vector3 nextPosition = rb.position + (smoothedVelocity * Time.fixedDeltaTime);
@@ -344,7 +354,6 @@ public class DroneController : MonoBehaviour
     private void HandleMovementSounds(float horizontalInput, float verticalInput)
     {
         float movementIntensity = Mathf.Clamp01(new Vector2(horizontalInput, verticalInput).magnitude);
-        bool boostActive = Keyboard.current?.spaceKey.isPressed == true;
 
         if (horizontalInput < -0.1f)
         {
@@ -367,8 +376,8 @@ public class DroneController : MonoBehaviour
             movementSoundController?.StopMovementSounds();
         }
 
-        movementSoundController?.SetMovementState(movementIntensity, boostActive);
-        spaceSoundController?.SetBoostActive(boostActive);
+        movementSoundController?.SetMovementState(movementIntensity, TurboActive);
+        spaceSoundController?.SetBoostActive(TurboActive);
     }
 
     private void StopMovement()

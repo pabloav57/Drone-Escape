@@ -84,7 +84,7 @@ public class ObstacleSpawner : MonoBehaviour
     private void SpawnTutorialCourse()
     {
         float introY = drone.position.y;
-        float closingSpeed = baseObstacleSpeed + ForwardSpeed;
+        float closingSpeed = baseObstacleSpeed + (pilot != null ? pilot.forwardSpeed : 8f);
         SpawnObstacle(new Vector3(runwayCenterX, introY, drone.position.z + closingSpeed * 3.6f), 0f);
         lastRowZ = drone.position.z + closingSpeed * 8.6f;
         for (int lane = 0; lane < LaneCount; lane++)
@@ -92,8 +92,6 @@ public class ObstacleSpawner : MonoBehaviour
             SpawnObstacle(new Vector3(LaneX(lane), introY, lastRowZ), 0f);
         }
     }
-
-    private float ForwardSpeed => pilot != null ? pilot.forwardSpeed : 8f;
 
     void FixedUpdate()
     {
@@ -163,7 +161,8 @@ public class ObstacleSpawner : MonoBehaviour
 
         float lateralSpeed = pilot != null ? pilot.lateralSpeed : 8f;
         float crossingSeconds = pendingSafeLane == safeLane ? 0f : LaneSpacing / Mathf.Max(0.1f, lateralSpeed);
-        float closingSpeed = maxObstacleSpeed + ForwardSpeed;
+        // El jugador puede activar el turbo después de generar la fila.
+        float closingSpeed = maxObstacleSpeed + (pilot != null ? pilot.MaxForwardSpeed : 8f);
         float rowGap = (crossingSeconds + 0.8f) * closingSpeed + 2f * ScoreClearance;
         float spawnZ = drone.position.z + Mathf.Max(obstacleDistance, closingSpeed * 1.65f);
         if (spawnZ < lastRowZ + rowGap)

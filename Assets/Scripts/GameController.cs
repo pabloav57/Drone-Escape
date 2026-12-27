@@ -57,13 +57,15 @@ public class GameController : MonoBehaviour
     private CanvasGroup gameOverCanvasGroup;
     private Image gameOverCard;
     private GameObject audioControls;
-    private Image hudLeftPanel;
-    private Image hudRightPanel;
+    [SerializeField] private Image hudLeftPanel;
     private Image impactFlashImage;
     private TextMeshProUGUI scorePopupText;
     private TextMeshProUGUI recordPopupText;
-    private TextMeshProUGUI objectiveText;
+    [SerializeField] private TextMeshProUGUI objectiveText;
     private TextMeshProUGUI objectivePopupText;
+    [SerializeField] private TextMeshProUGUI turboText;
+    [SerializeField] private GameObject turboPanel;
+    private DroneController pilot;
     private TextMeshProUGUI flightInstructionText;
     private Button pauseButton;
     private Button recenterButton;
@@ -89,6 +91,17 @@ public class GameController : MonoBehaviour
     private bool IsTutorial => selectedGameMode == FlightMode.Tutorial;
 
 #if UNITY_EDITOR
+    [SerializeField] private GameObject editorPreview;
+
+    private void Awake()
+    {
+        // Unity elimina el grupo EditorOnly al compilar. En Play también debe quedar fuera de la partida.
+        if (editorPreview != null)
+        {
+            editorPreview.SetActive(false);
+        }
+    }
+
     private void OnValidate()
     {
         AutoAssignFeedbackClips();
@@ -103,6 +116,7 @@ public class GameController : MonoBehaviour
         selectedDifficulty = RunSettings.Difficulty;
         selectedGameMode = RunSettings.Mode;
         selectedControl = RunSettings.Control;
+        pilot = drone != null ? drone.GetComponent<DroneController>() : null;
         if (!IsTutorial)
         {
             bestScore = RunSettings.GetBestScore(selectedGameMode, selectedDifficulty);
@@ -162,6 +176,25 @@ public class GameController : MonoBehaviour
 
         AnimateCountdown();
         UpdateFlightButtons();
+    }
+
+    void LateUpdate()
+    {
+        if (turboText == null || turboPanel == null)
+        {
+            return;
+        }
+
+        bool visible = IsPlaying && pilot != null && selectedControl == FlightControl.Keyboard && Keyboard.current != null;
+        if (turboPanel.activeSelf != visible)
+        {
+            turboPanel.SetActive(visible);
+        }
+
+        if (visible)
+        {
+            turboText.text = pilot.TurboActive ? "<color=#6DFF9C>TURBO ACTIVO</color>" : "ESPACIO  ·  TURBO";
+        }
     }
 
     IEnumerator CountdownToStart(int seconds)
@@ -416,12 +449,12 @@ public class GameController : MonoBehaviour
 
         if (scoreText != null)
         {
-            scoreText.text = "<size=18><color=#AEB8C8>OBSTACULOS</color></size>\n<size=34><b>" + currentScore + "</b></size>";
+            scoreText.text = "<size=18><color=#AEB8C8>OBSTÁCULOS</color></size>\n<size=34><b>" + currentScore + "</b></size>";
         }
 
         if (bestScoreText != null)
         {
-            bestScoreText.text = "<size=18><color=#AEB8C8>RECORD</color></size>\n<size=26><color=#FFE27A><b>" + bestScore + "</b></color></size>";
+            bestScoreText.text = "<size=18><color=#AEB8C8>RÉCORD</color></size>\n<size=26><color=#FFE27A><b>" + bestScore + "</b></color></size>";
         }
 
         if (gameModeText != null)
@@ -457,15 +490,10 @@ public class GameController : MonoBehaviour
             mobileScaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
         }
 
-        hudLeftPanel = CreateHudPanel("HudLeftPanel", hudParent, new Vector2(16f, -16f), new Vector2(230f, IsTutorial ? 86f : 245f), TextAnchor.UpperLeft);
-        hudRightPanel = CreateHudPanel("HudRightPanel", hudParent, new Vector2(-16f, -16f), new Vector2(170f, 86f), TextAnchor.UpperRight);
-
-        StyleHudText(scoreText, new Vector2(18f, -18f), new Vector2(190f, 66f), TextAlignmentOptions.TopLeft);
-        StyleHudText(bestScoreText, new Vector2(18f, -92f), new Vector2(190f, 58f), TextAlignmentOptions.TopLeft);
-        StyleHudText(gameModeText, new Vector2(18f, IsTutorial ? -18f : -156f), new Vector2(200f, 78f), TextAlignmentOptions.TopLeft);
-        StyleHudText(timerText, new Vector2(-18f, -14f), new Vector2(135f, 64f), TextAlignmentOptions.TopRight);
         if (IsTutorial)
         {
+            hudLeftPanel.rectTransform.sizeDelta = new Vector2(230f, 86f);
+            gameModeText.rectTransform.anchoredPosition = scoreText.rectTransform.anchoredPosition;
             scoreText?.gameObject.SetActive(false);
             bestScoreText?.gameObject.SetActive(false);
         }
@@ -473,77 +501,12 @@ public class GameController : MonoBehaviour
         {
             CreateScorePopupText(hudParent);
             CreateRecordPopupText(hudParent);
-        }
-
-        CreateObjectiveText(hudParent);
-        if (!IsTutorial)
-        {
             CreateObjectivePopupText(hudParent);
         }
         CreateFlightInstruction(hudParent);
         ConfigureFlightButtons(hudParent);
         CreateImpactFlashImage(hudParent);
         ConfigureFeedbackAudio();
-    }
-
-    private Image CreateHudPanel(string objectName, Transform parent, Vector2 position, Vector2 size, TextAnchor anchor)
-    {
-        Transform existing = parent.Find(objectName);
-        Image panel = existing != null ? existing.GetComponent<Image>() : null;
-        if (panel == null)
-        {
-            GameObject panelObject = new GameObject(objectName, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
-            panelObject.transform.SetParent(parent, false);
-            panel = panelObject.GetComponent<Image>();
-        }
-
-        panel.color = new Color(0.025f, 0.035f, 0.05f, 0.48f);
-        panel.raycastTarget = false;
-
-        RectTransform rect = panel.rectTransform;
-        if (anchor == TextAnchor.UpperRight)
-        {
-            rect.anchorMin = new Vector2(1f, 1f);
-            rect.anchorMax = new Vector2(1f, 1f);
-            rect.pivot = new Vector2(1f, 1f);
-        }
-        else
-        {
-            rect.anchorMin = new Vector2(0f, 1f);
-            rect.anchorMax = new Vector2(0f, 1f);
-            rect.pivot = new Vector2(0f, 1f);
-        }
-
-        rect.anchoredPosition = position;
-        rect.sizeDelta = size;
-        rect.SetAsFirstSibling();
-        return panel;
-    }
-
-    private void StyleHudText(TextMeshProUGUI text, Vector2 position, Vector2 size, TextAlignmentOptions alignment)
-    {
-        if (text == null)
-        {
-            return;
-        }
-
-        text.fontSize = 24f;
-        text.enableAutoSizing = true;
-        text.fontSizeMin = 15f;
-        text.fontSizeMax = 34f;
-        text.color = new Color(0.92f, 0.96f, 1f, 1f);
-        text.alignment = alignment;
-        text.raycastTarget = false;
-        text.lineSpacing = -8f;
-
-        RectTransform rect = text.rectTransform;
-        bool rightAligned = alignment == TextAlignmentOptions.TopRight;
-
-        rect.anchorMin = rightAligned ? new Vector2(1f, 1f) : new Vector2(0f, 1f);
-        rect.anchorMax = rightAligned ? new Vector2(1f, 1f) : new Vector2(0f, 1f);
-        rect.pivot = rightAligned ? new Vector2(1f, 1f) : new Vector2(0f, 1f);
-        rect.anchoredPosition = position;
-        rect.sizeDelta = size;
     }
 
     private void CreateScorePopupText(Transform parent)
@@ -596,35 +559,6 @@ public class GameController : MonoBehaviour
         rect.pivot = new Vector2(0.5f, 1f);
         rect.anchoredPosition = new Vector2(0f, -92f);
         rect.sizeDelta = new Vector2(360f, 48f);
-    }
-
-    private void CreateObjectiveText(Transform parent)
-    {
-        if (objectiveText != null)
-        {
-            return;
-        }
-
-        GameObject objectiveObject = new GameObject("ObjectiveText", typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
-        objectiveObject.transform.SetParent(parent, false);
-        objectiveText = objectiveObject.GetComponent<TextMeshProUGUI>();
-        objectiveText.text = "";
-        objectiveText.font = scoreText != null ? scoreText.font : null;
-        objectiveText.fontSize = 22f;
-        objectiveText.fontStyle = FontStyles.Bold;
-        objectiveText.enableAutoSizing = true;
-        objectiveText.fontSizeMin = 14f;
-        objectiveText.fontSizeMax = 24f;
-        objectiveText.alignment = TextAlignmentOptions.Center;
-        objectiveText.color = new Color(0.92f, 0.96f, 1f, 0.95f);
-        objectiveText.raycastTarget = false;
-
-        RectTransform rect = objectiveText.rectTransform;
-        rect.anchorMin = new Vector2(0.5f, 1f);
-        rect.anchorMax = new Vector2(0.5f, 1f);
-        rect.pivot = new Vector2(0.5f, 1f);
-        rect.anchoredPosition = new Vector2(0f, -18f);
-        rect.sizeDelta = new Vector2(520f, 58f);
     }
 
     private void CreateObjectivePopupText(Transform parent)
@@ -728,7 +662,7 @@ public class GameController : MonoBehaviour
 
         pauseButton = CreateFlightButton(parent, "PauseFlight", "Pausa");
         pauseButton.onClick.AddListener(TogglePause);
-        if (selectedControl == FlightControl.Gyroscope && drone != null && drone.TryGetComponent(out DroneController pilot))
+        if (selectedControl == FlightControl.Gyroscope && pilot != null)
         {
             recenterButton = CreateFlightButton(parent, "RecenterGyroscope", "Recentrar");
             recenterButton.onClick.AddListener(pilot.RecenterGyroscope);
@@ -852,7 +786,7 @@ public class GameController : MonoBehaviour
             return $"{shownTime}/{objectiveTimeTarget:0} s";
         }
 
-        return currentScore + "/" + objectiveScoreTarget + " obstaculos  |  " + shownTime + "/" + Mathf.FloorToInt(objectiveTimeTarget) + "s";
+        return currentScore + "/" + objectiveScoreTarget + " obstáculos  |  " + shownTime + "/" + Mathf.FloorToInt(objectiveTimeTarget) + "s";
     }
 
     private void EvaluateRunObjective()

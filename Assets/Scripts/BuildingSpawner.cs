@@ -165,7 +165,7 @@ public class BuildingSpawner : MonoBehaviour
 
         BoxCollider collider = building.GetComponent<BoxCollider>() ?? building.AddComponent<BoxCollider>();
         collider.size = Vector3.one;
-        collider.center = Vector3.up * 0.5f;
+        collider.center = Vector3.zero;
         collider.isTrigger = false;
 
         if (!activeBuildings.Contains(building))

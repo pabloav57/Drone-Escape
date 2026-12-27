@@ -3,453 +3,313 @@ using UnityEngine;
 
 public class ObstacleSpawner : MonoBehaviour
 {
-    private const string DifficultyKey = "SelectedDifficulty";
-    private const string GameModeKey = "SelectedGameMode";
+    private const int LaneCount = 3;
+    private const float LaneSpacing = 8f;
+    private const float ScoreClearance = 8f;
+    private const float RecycleDistance = 18f;
 
     public GameObject[] obstaclePrefabs;
     public GameObject erraticDronePrefab;
-    public float baseSpawnInterval = 2f;
-    public float obstacleDistance = 50f;
-    public float minHeight = 1f;
-    public float maxHeight = 10f;
-    public float verticalSpawnRange = 6f;
-    public float spawnAccelerationInterval = 15f;
-    public float spawnAccelerationPerStep = 0.08f;
-    public float speedAccelerationPerStep = 0.07f;
     public Transform drone;
-    public float baseObstacleSpeed = 5f;
-    public float maxObstacleSpeed = 18f;
-    public float minSpawnInterval = 0.8f;
-    public float difficultyRampDuration = 90f;
-    public int poolSize = 10;
-    public float areaWidth = 50f;
-    public float obstacleLaneHalfWidth = 12f;
-    public int initialObstacleCount = 3;
-    public int maxObstacleCount = 10;
-    public int maxTotalDrones = 5;
-    public float erraticDroneSpawnInterval = 8f;
-    public float minErraticDroneSpawnInterval = 3.5f;
     public GameController gameController;
+    public float baseSpawnInterval = 3.2f;
+    public float minSpawnInterval = 1.5f;
+    public float obstacleDistance = 64f;
+    public float baseObstacleSpeed = 15f;
+    public float maxObstacleSpeed = 27f;
+    public float difficultyRampDuration = 90f;
+    public int poolSize = 18;
+    [SerializeField, Min(0.5f)] private float pursuitWarningSeconds = 2.5f;
+    [SerializeField, Min(1f)] private float pursuitSeconds = 8f;
+    [SerializeField, Min(1f)] private float respiteSeconds = 5f;
 
-    private float timeSinceLastSpawn;
-    private float timeSinceLastErraticDroneSpawn;
-    private float currentSpawnInterval;
-    private float currentObstacleSpeed;
-    private float currentErraticDroneSpawnInterval;
+    private readonly Queue<ObstacleMovement> pool = new Queue<ObstacleMovement>();
+    private readonly List<ObstacleMovement> activeObstacles = new List<ObstacleMovement>();
+    private FlightMode mode;
+    private DroneController pilot;
     private float elapsedTime;
-    private float difficultyMultiplier = 1f;
-    private int selectedGameMode;
-    private int savedDifficultyIndex = 1;
-    private float effectiveMinHeight;
-    private float effectiveMaxHeight;
-
-    private readonly Queue<GameObject> objectPool = new Queue<GameObject>();
-    private readonly List<GameObject> activeErraticDrones = new List<GameObject>();
-
-    public float CurrentObstacleSpeed => currentObstacleSpeed;
-    public float DifficultyProgress => Mathf.Clamp01(elapsedTime / difficultyRampDuration);
+    private float spawnTimer;
+    private float lastRowZ = float.NegativeInfinity;
+    private float runwayCenterX;
+    private int safeLane = 1;
+    private int pendingSafeLane = -1;
+    private PursuitPhase pursuitPhase;
+    private float phaseRemaining;
+    private Vector2 warnedPosition;
+    private ErraticDroneMovement pursuer;
 
     void Start()
     {
-        savedDifficultyIndex = PlayerPrefs.GetInt(DifficultyKey, 1);
-        selectedGameMode = PlayerPrefs.GetInt(GameModeKey, 0);
+        if (drone == null || obstaclePrefabs == null || obstaclePrefabs.Length == 0)
+        {
+            enabled = false;
+            return;
+        }
+
         if (gameController == null)
         {
             gameController = FindAnyObjectByType<GameController>();
         }
 
-        ClearSceneErraticDrones();
-        ResolvePlayableHeightRange();
-        SetDifficulty(savedDifficultyIndex);
-        ApplyGameModeTuning();
-
-        currentSpawnInterval = baseSpawnInterval;
-        currentObstacleSpeed = baseObstacleSpeed;
-        currentErraticDroneSpawnInterval = selectedGameMode == 3 ? erraticDroneSpawnInterval : float.PositiveInfinity;
-        InitializeObjectPool();
-
-        for (int i = 0; i < initialObstacleCount; i++)
+        pilot = drone.GetComponent<DroneController>();
+        mode = RunSettings.Mode;
+        if (mode != FlightMode.Tutorial)
         {
-            SpawnObstacle();
+            ConfigureDifficulty();
+        }
+
+        foreach (ErraticDroneMovement placedPursuer in FindObjectsByType<ErraticDroneMovement>(FindObjectsInactive.Include))
+        {
+            Destroy(placedPursuer.gameObject);
+        }
+
+        for (int i = 0; i < poolSize; i++)
+        {
+            pool.Enqueue(CreateObstacle());
+        }
+
+        runwayCenterX = Mathf.Clamp(drone.position.x, -2f, 2f);
+        if (mode == FlightMode.Tutorial)
+        {
+            SpawnTutorialCourse();
+        }
+        else
+        {
+            TrySpawnRandomRow(0f);
+        }
+
+        phaseRemaining = 8f;
+    }
+
+    private void SpawnTutorialCourse()
+    {
+        float introY = drone.position.y;
+        float closingSpeed = baseObstacleSpeed + (pilot != null ? pilot.forwardSpeed : 8f);
+        SpawnObstacle(new Vector3(runwayCenterX, introY, drone.position.z + closingSpeed * 3.6f), 0f);
+        lastRowZ = drone.position.z + closingSpeed * 8.6f;
+        for (int lane = 0; lane < LaneCount; lane++)
+        {
+            SpawnObstacle(new Vector3(LaneX(lane), introY, lastRowZ), 0f);
+        }
+    }
+
+    void FixedUpdate()
+    {
+        if (drone == null || (gameController != null && !gameController.IsPlaying))
+        {
+            return;
+        }
+
+        float step = Time.fixedDeltaTime;
+        elapsedTime += step;
+        float ramp = mode == FlightMode.Tutorial ? 0f : Mathf.Clamp01(elapsedTime / Mathf.Max(1f, difficultyRampDuration));
+        float speed = Mathf.Lerp(baseObstacleSpeed, maxObstacleSpeed, ramp);
+        lastRowZ -= speed * step;
+        AdvanceObstacles(speed * step, step);
+
+        if (mode == FlightMode.Tutorial || pursuitPhase == PursuitPhase.Warning || pursuitPhase == PursuitPhase.Active)
+        {
+            return;
+        }
+
+        // Leave time for the last regular row to pass before the next pursuer arrives.
+        if (pursuitPhase == PursuitPhase.Respite && phaseRemaining < 3.5f)
+        {
+            return;
+        }
+
+        spawnTimer += step;
+        if (spawnTimer >= Mathf.Lerp(baseSpawnInterval, minSpawnInterval, ramp) && TrySpawnRandomRow(ramp))
+        {
+            spawnTimer = 0f;
+        }
+    }
+
+    private void ConfigureDifficulty()
+    {
+        float difficulty = 0.8f + RunSettings.Difficulty * 0.2f;
+        float modeSpeed = 1f;
+        float modeInterval = 1f;
+        switch (mode)
+        {
+            case FlightMode.Zen:
+                modeSpeed = 0.76f;
+                modeInterval = 1.55f;
+                break;
+            case FlightMode.Rush:
+                modeSpeed = 1.15f;
+                modeInterval = 0.78f;
+                break;
+            case FlightMode.Pursuit:
+                modeInterval = 1.1f;
+                break;
+        }
+
+        baseObstacleSpeed *= difficulty * modeSpeed;
+        maxObstacleSpeed = Mathf.Max(baseObstacleSpeed, maxObstacleSpeed * difficulty * modeSpeed);
+        baseSpawnInterval *= modeInterval / difficulty;
+        minSpawnInterval *= modeInterval / difficulty;
+    }
+
+    private bool TrySpawnRandomRow(float ramp)
+    {
+        // Keep a whole lane open and move the opening by at most one lane per row.
+        if (pendingSafeLane < 0)
+        {
+            pendingSafeLane = Random.Range(Mathf.Max(0, safeLane - 1), Mathf.Min(LaneCount, safeLane + 2));
+        }
+
+        float lateralSpeed = pilot != null ? pilot.lateralSpeed : 8f;
+        float crossingSeconds = pendingSafeLane == safeLane ? 0f : LaneSpacing / Mathf.Max(0.1f, lateralSpeed);
+        // El jugador puede activar el turbo después de generar la fila.
+        float closingSpeed = maxObstacleSpeed + (pilot != null ? pilot.MaxForwardSpeed : 8f);
+        float rowGap = (crossingSeconds + 0.8f) * closingSpeed + 2f * ScoreClearance;
+        float spawnZ = drone.position.z + Mathf.Max(obstacleDistance, closingSpeed * 1.65f);
+        if (spawnZ < lastRowZ + rowGap)
+        {
+            return false;
+        }
+
+        lastRowZ = spawnZ;
+        safeLane = pendingSafeLane;
+        pendingSafeLane = -1;
+
+        // Use the pilot's altitude and a second height in the two lanes outside the opening.
+        float minHeight = pilot != null ? pilot.minHeight : 1.5f;
+        float maxHeight = pilot != null ? pilot.maxHeight : 18f;
+        float playerHeight = Mathf.Clamp(drone.position.y, minHeight, maxHeight);
+        float secondHeight = playerHeight + (playerHeight < (minHeight + maxHeight) * 0.5f ? 5f : -5f);
+        secondHeight = Mathf.Clamp(secondHeight, minHeight, maxHeight);
+        int firstSlot = 2 * Random.Range(0, 2);
+        int secondSlot = (firstSlot + Random.Range(1, 4)) % 4;
+        float sway = Mathf.Lerp(0.3f, 1f, ramp);
+        SpawnInSlot(firstSlot, playerHeight, secondHeight, sway);
+        SpawnInSlot(secondSlot, playerHeight, secondHeight, sway);
+        if (mode != FlightMode.Zen && ramp >= 0.4f)
+        {
+            for (int slot = 0; slot < 4; slot++)
+            {
+                if (slot != firstSlot && slot != secondSlot)
+                {
+                    SpawnInSlot(slot, playerHeight, secondHeight, sway);
+                    break;
+                }
+            }
+        }
+
+        return true;
+    }
+
+    private void SpawnInSlot(int slot, float playerHeight, float secondHeight, float sway)
+    {
+        int lane = slot / 2;
+        if (lane >= safeLane)
+        {
+            lane++;
+        }
+
+        float y = slot % 2 == 0 ? playerHeight : secondHeight;
+        Vector3 position = new Vector3(LaneX(lane), y, lastRowZ);
+        SpawnObstacle(position, sway);
+    }
+
+    private float LaneX(int lane)
+    {
+        return runwayCenterX + (lane - 1) * LaneSpacing;
+    }
+
+    private ObstacleMovement CreateObstacle()
+    {
+        GameObject instance = Instantiate(obstaclePrefabs[Random.Range(0, obstaclePrefabs.Length)]);
+        instance.SetActive(false);
+        return instance.TryGetComponent(out ObstacleMovement obstacle) ? obstacle : instance.AddComponent<ObstacleMovement>();
+    }
+
+    private void SpawnObstacle(Vector3 position, float sway)
+    {
+        ObstacleMovement obstacle = pool.Count > 0 ? pool.Dequeue() : CreateObstacle();
+        obstacle.Place(position, sway);
+        activeObstacles.Add(obstacle);
+    }
+
+    private void AdvanceObstacles(float distance, float step)
+    {
+        int points = 0;
+        float droneZ = drone.position.z;
+        for (int i = activeObstacles.Count - 1; i >= 0; i--)
+        {
+            ObstacleMovement obstacle = activeObstacles[i];
+            float distanceBehind = droneZ - obstacle.Z;
+            if (distanceBehind > ScoreClearance)
+            {
+                points += obstacle.TakeScore();
+            }
+
+            if (distanceBehind > RecycleDistance)
+            {
+                obstacle.gameObject.SetActive(false);
+                pool.Enqueue(obstacle);
+                activeObstacles.RemoveAt(i);
+            }
+            else
+            {
+                obstacle.Advance(distance, step);
+            }
+        }
+
+        if (points > 0)
+        {
+            gameController?.AddObstaclePoint(points);
         }
     }
 
     void Update()
     {
-        if (drone == null)
+        if (mode != FlightMode.Pursuit || erraticDronePrefab == null || drone == null ||
+            (gameController != null && !gameController.IsPlaying))
         {
             return;
         }
 
-        elapsedTime += Time.deltaTime;
-        float progress = Mathf.Clamp01(elapsedTime / difficultyRampDuration);
-        float timedDifficulty = GetTimedDifficultyMultiplier();
-        currentSpawnInterval = Mathf.Max(minSpawnInterval, Mathf.Lerp(baseSpawnInterval, minSpawnInterval, progress) / timedDifficulty);
-        currentObstacleSpeed = Mathf.Min(maxObstacleSpeed * 1.35f, Mathf.Lerp(baseObstacleSpeed, maxObstacleSpeed, progress) * timedDifficulty);
-        currentErraticDroneSpawnInterval = selectedGameMode == 3
-            ? Mathf.Lerp(erraticDroneSpawnInterval, minErraticDroneSpawnInterval, progress)
-            : float.PositiveInfinity;
-
-        timeSinceLastSpawn += Time.deltaTime;
-        if (timeSinceLastSpawn >= currentSpawnInterval && GetActiveObstacleCount() < maxObstacleCount)
+        phaseRemaining -= Time.deltaTime;
+        if (phaseRemaining <= 0f)
         {
-            SpawnObstacle();
-            timeSinceLastSpawn = 0f;
-        }
-
-        timeSinceLastErraticDroneSpawn += Time.deltaTime;
-        if (selectedGameMode == 3 && erraticDronePrefab != null && timeSinceLastErraticDroneSpawn >= currentErraticDroneSpawnInterval)
-        {
-            SpawnErraticDrone();
-            timeSinceLastErraticDroneSpawn = 0f;
-        }
-
-        RemoveInactiveDrones();
-        UpdatePursuitHud();
-    }
-
-    void SetDifficulty(int difficultyIndex)
-    {
-        switch (difficultyIndex)
-        {
-            case 0:
-                difficultyMultiplier = 0.8f;
-                break;
-            case 1:
-                difficultyMultiplier = 1f;
-                break;
-            case 2:
-                difficultyMultiplier = 1.2f;
-                break;
-            case 3:
-                difficultyMultiplier = 1.4f;
-                break;
-        }
-
-        baseSpawnInterval /= difficultyMultiplier;
-        baseObstacleSpeed *= difficultyMultiplier;
-        maxObstacleSpeed *= difficultyMultiplier;
-        erraticDroneSpawnInterval /= difficultyMultiplier;
-        minErraticDroneSpawnInterval = Mathf.Max(2f, minErraticDroneSpawnInterval / difficultyMultiplier);
-        maxObstacleCount = Mathf.Clamp(Mathf.RoundToInt(maxObstacleCount * difficultyMultiplier), 4, 8);
-    }
-
-    void ApplyGameModeTuning()
-    {
-        switch (selectedGameMode)
-        {
-            case 1: // Zen
-                baseSpawnInterval *= 1.6f;
-                minSpawnInterval *= 1.5f;
-                baseObstacleSpeed *= 0.75f;
-                maxObstacleSpeed *= 0.8f;
-                maxObstacleCount = Mathf.Clamp(Mathf.RoundToInt(maxObstacleCount * 0.6f), 3, 5);
-                maxTotalDrones = 0;
-                break;
-            case 2: // Rush
-                baseSpawnInterval *= 0.75f;
-                minSpawnInterval *= 0.7f;
-                baseObstacleSpeed *= 1.2f;
-                maxObstacleSpeed *= 1.25f;
-                maxObstacleCount = Mathf.Clamp(Mathf.RoundToInt(maxObstacleCount * 1.15f), 5, 8);
-                maxTotalDrones = 0;
-                break;
-            case 3: // Persecucion
-                baseSpawnInterval *= 1.15f;
-                minSpawnInterval *= 1.1f;
-                baseObstacleSpeed *= 1.05f;
-                maxObstacleSpeed *= 1.12f;
-                maxObstacleCount = Mathf.Clamp(Mathf.RoundToInt(maxObstacleCount * 0.75f), 4, 6);
-                maxTotalDrones = 1;
-                erraticDroneSpawnInterval = 16f;
-                minErraticDroneSpawnInterval = 13f;
-                break;
-        }
-    }
-
-    void InitializeObjectPool()
-    {
-        if (obstaclePrefabs == null || obstaclePrefabs.Length == 0)
-        {
-            Debug.LogError("No hay prefabs de obstaculos asignados.");
-            return;
-        }
-
-        for (int i = 0; i < poolSize; i++)
-        {
-            GameObject obj = Instantiate(obstaclePrefabs[Random.Range(0, obstaclePrefabs.Length)]);
-            obj.SetActive(false);
-            EnsureObstacleSetup(obj);
-            objectPool.Enqueue(obj);
-        }
-    }
-
-    void ClearSceneErraticDrones()
-    {
-        ErraticDroneMovement[] sceneDrones = FindObjectsByType<ErraticDroneMovement>(FindObjectsInactive.Include);
-        for (int i = 0; i < sceneDrones.Length; i++)
-        {
-            if (sceneDrones[i] != null)
+            switch (pursuitPhase)
             {
-                Destroy(sceneDrones[i].gameObject);
-            }
-        }
-    }
+                case PursuitPhase.Waiting:
+                case PursuitPhase.Respite:
+                    warnedPosition = drone.position;
+                    pursuitPhase = PursuitPhase.Warning;
+                    phaseRemaining = pursuitWarningSeconds;
+                    break;
+                case PursuitPhase.Warning:
+                    SpawnPursuer();
+                    pursuitPhase = PursuitPhase.Active;
+                    phaseRemaining = pursuitSeconds;
+                    break;
+                case PursuitPhase.Active:
+                    if (pursuer != null)
+                    {
+                        pursuer.BeginRetreat();
+                        pursuer = null;
+                        gameController?.RecordPursuitEscape();
+                    }
 
-    void RemoveInactiveDrones()
-    {
-        for (int i = activeErraticDrones.Count - 1; i >= 0; i--)
-        {
-            GameObject activeDrone = activeErraticDrones[i];
-
-            if (activeDrone == null)
-            {
-                activeErraticDrones.RemoveAt(i);
-                continue;
-            }
-
-            if (activeDrone.transform.position.z < drone.position.z - 25f)
-            {
-                activeErraticDrones.RemoveAt(i);
-                Destroy(activeDrone);
-            }
-        }
-    }
-
-    void SpawnObstacle()
-    {
-        if (drone == null || obstaclePrefabs == null || obstaclePrefabs.Length == 0)
-        {
-            return;
-        }
-
-        GameObject newObstacle = objectPool.Count > 0
-            ? objectPool.Dequeue()
-            : Instantiate(obstaclePrefabs[Random.Range(0, obstaclePrefabs.Length)]);
-
-        newObstacle.SetActive(true);
-
-        newObstacle.transform.position = GetObstacleSpawnPosition(obstacleDistance + 10f, obstacleDistance + 30f);
-        EnsureObstacleSetup(newObstacle);
-    }
-
-    public Vector3 GetObstacleSpawnPosition(float minDistanceAhead = 80f, float maxDistanceAhead = 120f)
-    {
-        if (drone == null)
-        {
-            return Vector3.zero;
-        }
-
-        float obstacleZPosition = drone.position.z + Random.Range(minDistanceAhead, maxDistanceAhead);
-        float obstacleYPosition = GetSpawnYNearDrone();
-        float obstacleXPosition = GetSpawnXNearDrone();
-
-        return new Vector3(obstacleXPosition, obstacleYPosition, obstacleZPosition);
-    }
-
-    public float ClampObstacleX(float xPosition)
-    {
-        if (drone == null)
-        {
-            return xPosition;
-        }
-
-        return Mathf.Clamp(xPosition, drone.position.x - obstacleLaneHalfWidth, drone.position.x + obstacleLaneHalfWidth);
-    }
-
-    private float GetSpawnXNearDrone()
-    {
-        if (drone == null)
-        {
-            return 0f;
-        }
-
-        return drone.position.x + Random.Range(-obstacleLaneHalfWidth, obstacleLaneHalfWidth);
-    }
-
-    public float GetSpawnYNearDrone()
-    {
-        ResolvePlayableHeightRange();
-
-        float halfRange = verticalSpawnRange * 0.5f;
-        float centerY = drone != null ? drone.position.y : Mathf.Lerp(effectiveMinHeight, effectiveMaxHeight, 0.5f);
-        float minSpawnY = Mathf.Max(effectiveMinHeight, centerY - halfRange);
-        float maxSpawnY = Mathf.Min(effectiveMaxHeight, centerY + halfRange);
-
-        if (maxSpawnY - minSpawnY < 1.5f)
-        {
-            if (centerY >= (effectiveMinHeight + effectiveMaxHeight) * 0.5f)
-            {
-                minSpawnY = Mathf.Max(effectiveMinHeight, effectiveMaxHeight - verticalSpawnRange);
-                maxSpawnY = effectiveMaxHeight;
-            }
-            else
-            {
-                minSpawnY = effectiveMinHeight;
-                maxSpawnY = Mathf.Min(effectiveMaxHeight, effectiveMinHeight + verticalSpawnRange);
+                    pursuitPhase = PursuitPhase.Respite;
+                    phaseRemaining = respiteSeconds;
+                    break;
             }
         }
 
-        return Random.Range(minSpawnY, maxSpawnY);
+        gameController?.SetPursuitStatus(pursuitPhase, phaseRemaining);
     }
 
-    private void ResolvePlayableHeightRange()
+    private void SpawnPursuer()
     {
-        effectiveMinHeight = minHeight;
-        effectiveMaxHeight = maxHeight;
-
-        if (drone == null)
-        {
-            return;
-        }
-
-        DroneController droneController = drone.GetComponent<DroneController>();
-        if (droneController == null)
-        {
-            return;
-        }
-
-        effectiveMinHeight = Mathf.Min(minHeight, droneController.minHeight);
-        effectiveMaxHeight = Mathf.Max(maxHeight, droneController.maxHeight);
+        float side = Random.value < 0.5f ? -1f : 1f;
+        Vector3 position = drone.position + new Vector3(side * 8f, 1.5f, 24f);
+        GameObject instance = Instantiate(erraticDronePrefab, position, erraticDronePrefab.transform.rotation);
+        pursuer = instance.TryGetComponent(out ErraticDroneMovement movement) ? movement : instance.AddComponent<ErraticDroneMovement>();
+        pursuer.BeginPursuit(drone, warnedPosition, side, Mathf.Lerp(baseObstacleSpeed, maxObstacleSpeed, elapsedTime / 100f));
     }
-
-    private float GetTimedDifficultyMultiplier()
-    {
-        int accelerationSteps = Mathf.FloorToInt(elapsedTime / Mathf.Max(1f, spawnAccelerationInterval));
-        float difficultyWeight = 1f + (savedDifficultyIndex * 0.35f);
-        float spawnBoost = 1f + (accelerationSteps * spawnAccelerationPerStep * difficultyWeight);
-        float speedBoost = 1f + (accelerationSteps * speedAccelerationPerStep * difficultyWeight);
-        return Mathf.Min(spawnBoost * speedBoost, 2.4f);
-    }
-
-    void SpawnErraticDrone()
-    {
-        if (activeErraticDrones.Count >= maxTotalDrones || drone == null)
-        {
-            return;
-        }
-
-        GameObject erraticDrone = Instantiate(erraticDronePrefab);
-        float spawnZ = selectedGameMode == 3
-            ? drone.position.z + Random.Range(18f, 28f)
-            : drone.position.z + obstacleDistance + Random.Range(10f, 20f);
-        float spawnX = selectedGameMode == 3
-            ? drone.position.x + Random.Range(-10f, 10f)
-            : drone.position.x + Random.Range(-3f, 3f);
-        float spawnY = selectedGameMode == 3
-            ? Mathf.Clamp(drone.position.y + Random.Range(-2f, 3f), effectiveMinHeight, effectiveMaxHeight)
-            : Random.Range(effectiveMinHeight, effectiveMaxHeight);
-
-        erraticDrone.transform.position = new Vector3(spawnX, spawnY, spawnZ);
-        ConfigureErraticDroneHazard(erraticDrone);
-
-        ErraticDroneMovement erraticMovement = erraticDrone.GetComponent<ErraticDroneMovement>();
-        if (erraticMovement == null)
-        {
-            erraticMovement = erraticDrone.AddComponent<ErraticDroneMovement>();
-        }
-
-        erraticMovement.targetDrone = drone;
-        erraticMovement.speed = currentObstacleSpeed * (selectedGameMode == 3 ? 0.95f : 0.6f);
-        erraticMovement.verticalAmplitude = selectedGameMode == 3 ? 2f : 3f;
-        erraticMovement.verticalSpeed = selectedGameMode == 3 ? 2.2f : 1.5f;
-        erraticMovement.destabilizesTarget = selectedGameMode == 3;
-        erraticMovement.destabilizeRadius = selectedGameMode == 3 ? 9f : 5f;
-        erraticMovement.destabilizeStrength = selectedGameMode == 3 ? 0.42f : 0.18f;
-        erraticMovement.followDistance = selectedGameMode == 3 ? 4f : 0f;
-        erraticMovement.sideOffset = selectedGameMode == 3 ? 4.5f : 1.5f;
-        erraticMovement.pursuitDuration = selectedGameMode == 3 ? 10f : 999f;
-        erraticMovement.SetUpMovement();
-
-        activeErraticDrones.Add(erraticDrone);
-    }
-
-    private void UpdatePursuitHud()
-    {
-        if (gameController == null || selectedGameMode != 3)
-        {
-            return;
-        }
-
-        float remainingTime = 0f;
-        for (int i = 0; i < activeErraticDrones.Count; i++)
-        {
-            if (activeErraticDrones[i] == null)
-            {
-                continue;
-            }
-
-            ErraticDroneMovement movement = activeErraticDrones[i].GetComponent<ErraticDroneMovement>();
-            if (movement != null && movement.ShouldShowAlert)
-            {
-                remainingTime = Mathf.Max(remainingTime, movement.ThreatRemainingTime);
-            }
-        }
-
-        gameController.SetPursuitStatus(remainingTime > 0f, remainingTime);
-    }
-
-    private void ConfigureErraticDroneHazard(GameObject erraticDrone)
-    {
-        if (erraticDrone == null)
-        {
-            return;
-        }
-
-        erraticDrone.tag = "Obstacle";
-
-        Rigidbody body = erraticDrone.GetComponent<Rigidbody>();
-        if (body == null)
-        {
-            body = erraticDrone.AddComponent<Rigidbody>();
-        }
-
-        body.isKinematic = true;
-        body.useGravity = false;
-
-        Collider[] colliders = erraticDrone.GetComponentsInChildren<Collider>(true);
-        if (colliders.Length == 0)
-        {
-            SphereCollider sphereCollider = erraticDrone.AddComponent<SphereCollider>();
-            sphereCollider.radius = 1.6f;
-            colliders = new Collider[] { sphereCollider };
-        }
-
-        for (int i = 0; i < colliders.Length; i++)
-        {
-            if (colliders[i] != null)
-            {
-                colliders[i].isTrigger = true;
-            }
-        }
-    }
-
-    private void EnsureObstacleSetup(GameObject obstacle)
-    {
-        ObstacleMovement obstacleMovement = obstacle.GetComponent<ObstacleMovement>();
-        if (obstacleMovement == null)
-        {
-            obstacleMovement = obstacle.AddComponent<ObstacleMovement>();
-        }
-
-        obstacleMovement.speed = currentObstacleSpeed;
-        obstacleMovement.drone = drone;
-        obstacleMovement.gameController = gameController;
-        obstacleMovement.obstacleSpawner = this;
-        obstacleMovement.ConfigureMovementPattern(DifficultyProgress);
-
-        if (obstacle.GetComponent<ObstacleMarker>() == null)
-        {
-            obstacle.AddComponent<ObstacleMarker>();
-        }
-    }
-
-    private int GetActiveObstacleCount()
-    {
-        return FindObjectsByType<ObstacleMarker>().Length;
-    }
-}
-
-public class ObstacleMarker : MonoBehaviour
-{
 }

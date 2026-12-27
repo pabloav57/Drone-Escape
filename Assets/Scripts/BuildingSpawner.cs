@@ -3,9 +3,6 @@ using UnityEngine;
 
 public class BuildingSpawner : MonoBehaviour
 {
-    private const string DifficultyKey = "SelectedDifficulty";
-    private const string GameModeKey = "SelectedGameMode";
-
     public GameObject buildingPrefab;
     public Transform drone;
     [Tooltip("Distancia por delante del dron hasta la que se construye la ciudad. La niebla oculta lo que aparece tan lejos.")]
@@ -46,14 +43,20 @@ public class BuildingSpawner : MonoBehaviour
     private readonly Transform[] lastBuilding = new Transform[2]; // Izquierda y derecha
     private float currentBuildingSpeed;
     private float difficultyMultiplier = 1f;
-    private int selectedGameMode;
+    private FlightMode selectedGameMode;
     private Material[] buildingMaterials;
     private MaterialPropertyBlock facadeProperties;
 
     void Start()
     {
-        selectedGameMode = PlayerPrefs.GetInt(GameModeKey, 0);
-        SetDifficulty(PlayerPrefs.GetInt(DifficultyKey, 1));
+        selectedGameMode = RunSettings.Mode;
+        if (selectedGameMode == FlightMode.Tutorial)
+        {
+            enabled = false;
+            return;
+        }
+
+        SetDifficulty(RunSettings.Difficulty);
         ApplyGameModeTuning();
         currentGap = startGap * gapMultiplier;
         currentBuildingSpeed = buildingSpeed;
@@ -106,19 +109,19 @@ public class BuildingSpawner : MonoBehaviour
     {
         switch (selectedGameMode)
         {
-            case 1: // Zen
+            case FlightMode.Zen:
                 gapMultiplier *= 1.35f;
                 buildingSpeed *= 0.8f;
                 maxBuildingSpeed *= 0.85f;
                 centralSafeWidth *= 1.35f;
                 break;
-            case 2: // Rush
+            case FlightMode.Rush:
                 gapMultiplier *= 0.85f;
                 buildingSpeed *= 1.15f;
                 maxBuildingSpeed *= 1.2f;
                 centralSafeWidth = Mathf.Max(22f, centralSafeWidth * 0.9f);
                 break;
-            case 3: // Persecucion
+            case FlightMode.Pursuit:
                 gapMultiplier *= 1.1f;
                 buildingSpeed *= 1.05f;
                 maxBuildingSpeed *= 1.1f;
@@ -185,7 +188,11 @@ public class BuildingSpawner : MonoBehaviour
         building.transform.localScale = new Vector3(width, height, width);
         ApplyBuildingStyle(building, height, width);
 
-        BoxCollider collider = building.GetComponent<BoxCollider>() ?? building.AddComponent<BoxCollider>();
+        if (!building.TryGetComponent(out BoxCollider collider))
+        {
+            collider = building.AddComponent<BoxCollider>();
+        }
+
         collider.size = Vector3.one;
         collider.center = Vector3.zero;
         collider.isTrigger = false;

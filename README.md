@@ -8,19 +8,19 @@ Este es un sencillo juego de drones desarrollado en Unity. El jugador controla u
 
 - Cuatro niveles de dificultad: Fácil, Normal, Difícil e Imposible.
 
-- Modos de juego: Clásico, Zen (más tranquilo) y Rush (más rápido).
+- Elige Clásico, Zen, Rush, Persecución o Tutorial en el selector de modo.
 
-- Modo Persecución: se activa con un botón del menú principal. Un dron perseguidor intenta desestabilizarte.
+- En Persecución, esquiva al dron tras cada aviso y supera tres persecuciones. Entre ataques hay un breve descanso.
 
 - Seis skins para el dron: Clásico, Naranja, Verde, Azul, Negro y Blanco y Negro.
 
-- Puntuación por obstáculos superados, con récord guardado entre partidas.
+- Puntuación por obstáculos superados, con récord por modo y dificultad.
 
 - Objetivo en cada partida: superar un número de obstáculos o aguantar un tiempo determinado.
 
 - El escenario cambia según la puntuación: Verde, Carretera, Desierto y Nocturno.
 
-- Cuenta atrás al empezar, menú de pausa y sonidos.
+- Cuenta atrás al empezar, menú de pausa y ajustes de volumen y silencio en ambos menús.
 
 ## Controles
 
@@ -28,15 +28,17 @@ Este es un sencillo juego de drones desarrollado en Unity. El jugador controla u
 
 - Movimiento vertical: teclas W (arriba) y S (abajo) o flechas arriba y abajo.
 
+- Mantén pulsado Espacio durante el vuelo para activar el turbo. Al soltarlo, el dron recupera gradualmente su velocidad normal.
+
 - Pausar y reanudar: tecla ESC.
 
 - Reiniciar tras un "Game Over": Espacio, Enter o el botón "Reintentar".
 
-- En móviles con giroscopio, el dron se controla girando el dispositivo.
+- En móvil, arrastra el dedo para volar. Si hay un sensor compatible, puedes elegir el control por inclinación en el menú y usar Recentrar durante la partida.
 
 ## Requisitos
 
-Unity 6 (versión 6000.4.3f1).
+Unity 6.7 LTS (`6000.7.1f1`). 
 
 ## Estructura del Proyecto
 
@@ -47,6 +49,8 @@ Unity 6 (versión 6000.4.3f1).
 - `GameScene`: partida.
 
 ### Scripts (`Assets/Scripts`)
+
+- `RunSettings` guarda el modo, la dificultad, el control elegido y los récords.
 
 - `MainMenuManager`: menú principal y ajustes de la partida.
 
@@ -76,15 +80,17 @@ Unity 6 (versión 6000.4.3f1).
 
 3. Abre la escena `Assets/Scenes/MainScene.unity`.
 
-4. Pulsa el botón Play del editor.
+4. Abre la pestaña Game para ver el menú. Pulsa Play y después Empezar para volar.
+
+Para ver el encuadre de la partida sin pulsar Play, abre `GameScene` y selecciona la pestaña Game. El grupo `Vista previa de vuelo` muestra una ciudad de ejemplo. Se desactiva al jugar y Unity lo excluye de las compilaciones mediante la etiqueta `EditorOnly`.
 
 ## Personalización
 
-- Velocidad del dron: en `GameScene`, ajusta `Lateral Speed`, `Vertical Speed` y `Forward Speed` en el componente `DroneController` del dron.
+- En `GameScene`, ajusta la velocidad de vuelo en `DroneController`. El valor predeterminado de `Turbo Multiplier` es 1,75 y aumenta el avance de 8 a 14 unidades por segundo.
 
 - Textos de pausa y "Game Over": se generan en `GameController.cs`.
 
-- Diseño del menú principal: se aplica desde `MainMenuManager.cs`.
+- Edita el menú principal en `MainScene > Canvas > StartMenu`. Al jugar, `MainMenuManager.cs` carga las preferencias y conecta los controles.
 
 ## Futuras Mejoras
 

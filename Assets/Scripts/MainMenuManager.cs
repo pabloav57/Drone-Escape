@@ -98,6 +98,7 @@ public class MainMenu : MonoBehaviour
 
         SetupSkinDropdown();
         SetupModeDropdown();
+        EnsureAudioControls();
         SetupAudioControls();
 
         useGyroscope = PlayerPrefs.GetInt(ControlModeKey, 0) == 1;
@@ -297,6 +298,88 @@ public class MainMenu : MonoBehaviour
         modeDropdown.onValueChanged.AddListener(OnModeDropdownValueChanged);
     }
 
+    // Crea por código los controles de audio que no estén asignados en el Inspector.
+    private void EnsureAudioControls()
+    {
+        if (startMenu == null)
+        {
+            return;
+        }
+
+        menuFont = ResolveMenuFont();
+
+        if (volumeStatusText == null)
+        {
+            volumeStatusText = GetOrCreateText("VolumeStatusText", startMenu.transform);
+        }
+
+        if (volumeSlider == null)
+        {
+            GameObject sliderObject = DefaultControls.CreateSlider(new DefaultControls.Resources());
+            sliderObject.name = "VolumeSlider";
+            sliderObject.transform.SetParent(startMenu.transform, false);
+            volumeSlider = sliderObject.GetComponent<Slider>();
+        }
+
+        if (muteToggle == null)
+        {
+            GameObject toggleObject = DefaultControls.CreateToggle(new DefaultControls.Resources());
+            toggleObject.name = "MuteToggle";
+            toggleObject.transform.SetParent(startMenu.transform, false);
+            muteToggle = toggleObject.GetComponent<Toggle>();
+        }
+    }
+
+    private void StyleAudioControls()
+    {
+        Color labelColor = new Color(0.72f, 0.79f, 0.9f, 1f);
+        Color accentColor = new Color(0.27f, 0.78f, 0.55f, 1f);
+
+        if (volumeSlider != null)
+        {
+            Text label = GetOrCreateText("VolumeLabel", startMenu.transform);
+            label.text = "VOLUMEN";
+            label.fontSize = 16;
+            label.fontStyle = FontStyle.Bold;
+            label.alignment = TextAnchor.MiddleLeft;
+            label.color = labelColor;
+            PositionRect(label.rectTransform, new Vector2(-266f, -193f), new Vector2(135f, 30f));
+
+            PositionRect(volumeSlider.GetComponent<RectTransform>(), new Vector2(-110f, -193f), new Vector2(250f, 24f));
+
+            Image background = volumeSlider.transform.Find("Background")?.GetComponent<Image>();
+            if (background != null)
+            {
+                background.color = new Color(0.16f, 0.22f, 0.32f, 0.95f);
+            }
+
+            Image fill = volumeSlider.fillRect != null ? volumeSlider.fillRect.GetComponent<Image>() : null;
+            if (fill != null)
+            {
+                fill.color = accentColor;
+            }
+        }
+
+        if (muteToggle != null)
+        {
+            PositionRect(muteToggle.GetComponent<RectTransform>(), new Vector2(195f, -193f), new Vector2(160f, 20f));
+
+            if (muteToggle.graphic != null)
+            {
+                muteToggle.graphic.color = accentColor;
+            }
+
+            Text label = muteToggle.GetComponentInChildren<Text>(true);
+            if (label != null)
+            {
+                label.font = menuFont;
+                label.text = "Silenciar";
+                label.fontSize = 16;
+                label.color = labelColor;
+            }
+        }
+    }
+
     private void SetupAudioControls()
     {
         GameAudioSettings.Apply();
@@ -437,6 +520,7 @@ public class MainMenu : MonoBehaviour
         StylePursuitToggleButton();
         StyleControlToggleButton();
         StyleStartButton();
+        StyleAudioControls();
         HideLegacyMenuText();
     }
 

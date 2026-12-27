@@ -631,6 +631,17 @@ public class MainMenu : MonoBehaviour
             buttonText.alignment = TextAnchor.MiddleCenter;
             buttonText.color = Color.white;
         }
+
+        TMP_Text buttonLabel = startButton.GetComponentInChildren<TMP_Text>(true);
+        if (buttonLabel != null)
+        {
+            buttonLabel.text = "EMPEZAR";
+            buttonLabel.enableAutoSizing = false;
+            buttonLabel.fontSize = 30f;
+            buttonLabel.fontStyle = FontStyles.Bold;
+            buttonLabel.alignment = TextAlignmentOptions.Center;
+            buttonLabel.color = Color.white;
+        }
     }
 
     private void StyleControlToggleButton()

@@ -42,6 +42,7 @@ public class GameController : MonoBehaviour
     private float elapsedTime;
     private bool isGameOver;
     private bool isPaused = true;
+    private bool hasRunStarted;
     private bool isTransitioning;
     private int currentScore;
     private int bestScore;
@@ -70,6 +71,7 @@ public class GameController : MonoBehaviour
     private Coroutine scorePopupRoutine;
     private Coroutine impactFlashRoutine;
     private Coroutine objectivePopupRoutine;
+    private Coroutine menuFadeRoutine;
     private AudioSource feedbackAudioSource;
     private AudioClip scoreBlipClip;
     private AudioClip recordBlipClip;
@@ -136,6 +138,10 @@ public class GameController : MonoBehaviour
             {
                 ShowGameOverMenu();
             }
+            else if (!hasRunStarted)
+            {
+                // Durante la intro y la cuenta atrás no hay nada que pausar ni reanudar.
+            }
             else if (!isPaused)
             {
                 ShowPauseMenu();
@@ -158,6 +164,7 @@ public class GameController : MonoBehaviour
     {
         if (startText == null)
         {
+            hasRunStarted = true;
             isPaused = false;
             Time.timeScale = 1f;
             PlayGameStartSound();
@@ -174,6 +181,7 @@ public class GameController : MonoBehaviour
 
         startText.gameObject.SetActive(false);
         startText.transform.localScale = startTextBaseScale;
+        hasRunStarted = true;
         isPaused = false;
         Time.timeScale = 1f;
         PlayGameStartSound();
@@ -238,7 +246,7 @@ public class GameController : MonoBehaviour
         if (mainMenuButton != null)
             mainMenuButton.gameObject.SetActive(true);
 
-        StartCoroutine(FadeMenuCanvas(1f));
+        StartMenuFade(1f);
     }
 
     void ShowPauseMenu()
@@ -274,7 +282,7 @@ public class GameController : MonoBehaviour
         if (mainMenuButton != null)
             mainMenuButton.gameObject.SetActive(true);
 
-        StartCoroutine(FadeMenuCanvas(1f));
+        StartMenuFade(1f);
     }
 
     void ResumeGame()
@@ -286,7 +294,7 @@ public class GameController : MonoBehaviour
 
         Time.timeScale = 1f;
         isPaused = false;
-        StartCoroutine(FadeOutPauseMenu());
+        StartMenuFade(0f);
         RefreshHud();
     }
 
@@ -1318,10 +1326,26 @@ public class GameController : MonoBehaviour
         SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
     }
 
+    private void StartMenuFade(float targetAlpha)
+    {
+        // Solo puede haber un fundido activo: uno anterior podría ocultar el menú recién abierto.
+        if (menuFadeRoutine != null)
+        {
+            StopCoroutine(menuFadeRoutine);
+        }
+
+        menuFadeRoutine = StartCoroutine(FadeMenuCanvas(targetAlpha));
+    }
+
     private IEnumerator FadeMenuCanvas(float targetAlpha)
     {
         if (gameOverCanvasGroup == null)
         {
+            if (targetAlpha <= 0f)
+            {
+                HideMenus();
+            }
+
             yield break;
         }
 
@@ -1343,12 +1367,11 @@ public class GameController : MonoBehaviour
         bool isVisible = targetAlpha > 0.95f;
         gameOverCanvasGroup.interactable = isVisible;
         gameOverCanvasGroup.blocksRaycasts = isVisible;
-    }
 
-    private IEnumerator FadeOutPauseMenu()
-    {
-        yield return StartCoroutine(FadeMenuCanvas(0f));
-        HideMenus();
+        if (targetAlpha <= 0f)
+        {
+            HideMenus();
+        }
     }
 
     private void SetOverlayAlpha(float alpha)

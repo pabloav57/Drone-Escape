@@ -9,9 +9,8 @@ using UnityEditor;
 
 public class GameController : MonoBehaviour
 {
-    private const string DifficultyKey = "SelectedDifficulty";
-    private const string BestScoreKey = "BestObstacleScore";
-    private const string GameModeKey = "SelectedGameMode";
+    private const int PursuitEscapeTarget = 3;
+    private static int restartBuildIndex = -1;
 
     public GameObject startMenu;
     public TextMeshProUGUI startText;
@@ -43,12 +42,15 @@ public class GameController : MonoBehaviour
     private bool isGameOver;
     private bool isPaused = true;
     private bool isTransitioning;
+    private bool isCountingDown = true;
     private int currentScore;
     private int bestScore;
     private int selectedDifficulty;
-    private int selectedGameMode;
-    private bool pursuitActive;
+    private FlightMode selectedGameMode;
+    private FlightControl selectedControl;
+    private PursuitPhase pursuitPhase;
     private float pursuitRemainingTime;
+    private int pursuitEscapes;
     private CanvasGroup gameOverCanvasGroup;
     private Image gameOverCard;
     private Image hudLeftPanel;
@@ -58,6 +60,10 @@ public class GameController : MonoBehaviour
     private TextMeshProUGUI recordPopupText;
     private TextMeshProUGUI objectiveText;
     private TextMeshProUGUI objectivePopupText;
+    private TextMeshProUGUI flightInstructionText;
+    private Button pauseButton;
+    private Button recenterButton;
+    private Coroutine pauseFade;
     private Vector3 startTextBaseScale = Vector3.one;
     private Vector3 scoreTextBaseScale = Vector3.one;
     private Vector3 bestScoreTextBaseScale = Vector3.one;
@@ -75,6 +81,8 @@ public class GameController : MonoBehaviour
     private AudioClip recordBlipClip;
 
     public int CurrentScore => currentScore;
+    public bool IsPlaying => !isGameOver && !isPaused && !isTransitioning;
+    private bool IsTutorial => selectedGameMode == FlightMode.Tutorial;
 
 #if UNITY_EDITOR
     private void OnValidate()
@@ -88,10 +96,13 @@ public class GameController : MonoBehaviour
         GameAudioSettings.Apply();
         AutoAssignFeedbackClips();
         EnsureEnvironmentStyler();
-        selectedDifficulty = PlayerPrefs.GetInt(DifficultyKey, 1);
-        selectedGameMode = PlayerPrefs.GetInt(GameModeKey, 0);
-        SetDifficulty(selectedDifficulty);
-        bestScore = PlayerPrefs.GetInt(BestScoreKey, 0);
+        selectedDifficulty = RunSettings.Difficulty;
+        selectedGameMode = RunSettings.Mode;
+        selectedControl = RunSettings.Control;
+        if (!IsTutorial)
+        {
+            bestScore = RunSettings.GetBestScore(selectedGameMode, selectedDifficulty);
+        }
         ConfigureRunObjective();
 
         RegisterButtonCallbacks();
@@ -100,7 +111,10 @@ public class GameController : MonoBehaviour
         ConfigureGameOverPresentation();
         HideMenus();
         RefreshHud();
-        SetOverlayAlpha(1f);
+        int buildIndex = SceneManager.GetActiveScene().buildIndex;
+        bool quickRestart = restartBuildIndex >= 0 && restartBuildIndex == buildIndex;
+        restartBuildIndex = -1;
+        SetOverlayAlpha(quickRestart ? 0f : 1f);
 
         if (startText != null)
         {
@@ -118,12 +132,12 @@ public class GameController : MonoBehaviour
         }
 
         Time.timeScale = 0f;
-        StartCoroutine(SceneIntroRoutine());
+        StartCoroutine(quickRestart ? CountdownToStart(1) : SceneIntroRoutine());
     }
 
     void Update()
     {
-        if (!isGameOver && !isPaused)
+        if (IsPlaying)
         {
             elapsedTime += Time.deltaTime;
             RefreshHud();
@@ -132,18 +146,7 @@ public class GameController : MonoBehaviour
 
         if (Input.GetKeyDown(KeyCode.Escape))
         {
-            if (isGameOver)
-            {
-                ShowGameOverMenu();
-            }
-            else if (!isPaused)
-            {
-                ShowPauseMenu();
-            }
-            else
-            {
-                ResumeGame();
-            }
+            TogglePause();
         }
 
         if (isGameOver && (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return)))
@@ -152,19 +155,12 @@ public class GameController : MonoBehaviour
         }
 
         AnimateCountdown();
+        UpdateFlightButtons();
     }
 
-    IEnumerator CountdownToStart()
+    IEnumerator CountdownToStart(int seconds)
     {
-        if (startText == null)
-        {
-            isPaused = false;
-            Time.timeScale = 1f;
-            PlayGameStartSound();
-            yield break;
-        }
-
-        for (int i = 3; i > 0; i--)
+        for (int i = seconds; startText != null && i > 0; i--)
         {
             startText.text = i.ToString();
             startText.gameObject.SetActive(true);
@@ -172,16 +168,33 @@ public class GameController : MonoBehaviour
             yield return new WaitForSecondsRealtime(1f);
         }
 
-        startText.gameObject.SetActive(false);
-        startText.transform.localScale = startTextBaseScale;
+        if (startText != null)
+        {
+            startText.gameObject.SetActive(false);
+            startText.transform.localScale = startTextBaseScale;
+        }
+
+        isCountingDown = false;
         isPaused = false;
         Time.timeScale = 1f;
         PlayGameStartSound();
     }
 
-    void SetDifficulty(int difficultyIndex)
+    private void TogglePause()
     {
-        PlayerPrefs.SetInt(DifficultyKey, difficultyIndex);
+        if (isGameOver || isCountingDown || isTransitioning)
+        {
+            return;
+        }
+
+        if (isPaused)
+        {
+            ResumeGame();
+        }
+        else
+        {
+            ShowPauseMenu();
+        }
     }
 
     public void EndGame()
@@ -193,17 +206,21 @@ public class GameController : MonoBehaviour
 
         isGameOver = true;
         isPaused = true;
-        PlayGameOverSound();
-
-        if (currentScore > bestScore)
+        if (IsTutorial && objectiveCompleted)
         {
-            bestScore = currentScore;
-            reachedNewRecord = true;
-            PlayerPrefs.SetInt(BestScoreKey, bestScore);
-            PlayerPrefs.Save();
+            if (feedbackAudioSource != null && recordBlipClip != null)
+            {
+                feedbackAudioSource.PlayOneShot(recordBlipClip);
+            }
+        }
+        else
+        {
+            PlayGameOverSound();
         }
 
         Time.timeScale = 0f;
+        UpdateFlightButtons();
+        RefreshFlightInstruction();
         ShowGameOverMenu();
     }
 
@@ -215,15 +232,19 @@ public class GameController : MonoBehaviour
         if (gameOverText != null)
         {
             gameOverText.gameObject.SetActive(true);
-            gameOverText.text =
-                "<size=54><color=#FF4D5E>Game Over</color></size>\n" +
+            gameOverText.text = IsTutorial
+                ? objectiveCompleted
+                    ? "<size=54><color=#6DFF9C>Tutorial completado</color></size>"
+                    : "<size=54><color=#FF4D5E>Vuelve a intentarlo</color></size>"
+                : "<size=54><color=#FF4D5E>Game Over</color></size>\n" +
                 "<size=26><color=#AAB6FF>Otra ronda y lo rompes.</color></size>\n\n" +
                 (reachedNewRecord ? "<size=28><color=#FFE27A><b>NUEVO RECORD</b></color></size>\n" : "") +
                 (objectiveCompleted ? "<size=24><color=#6DFF9C><b>OBJETIVO COMPLETADO</b></color></size>\n" : "") +
                 "<size=34>Obstaculos: <color=#FFFFFF>" + currentScore + "</color></size>\n" +
+                (selectedGameMode == FlightMode.Pursuit ? "<size=24>" + GetObjectiveProgressText() + "</size>\n" : "") +
                 "<size=28>Record: <color=#FFE27A>" + bestScore + "</color></size>\n" +
                 "<size=24>Tiempo: " + elapsedTime.ToString("F2") + "s</size>\n\n" +
-                "<size=22><color=#BFC7D8>Espacio o Enter para reiniciar</color></size>";
+                (selectedControl == FlightControl.Keyboard ? "<size=22><color=#BFC7D8>Espacio o Enter para reiniciar</color></size>" : "");
         }
 
         if (resumeButton != null)
@@ -233,18 +254,20 @@ public class GameController : MonoBehaviour
             restartButton.gameObject.SetActive(true);
 
         if (exitButton != null)
-            exitButton.gameObject.SetActive(true);
+            exitButton.gameObject.SetActive(!IsTutorial);
 
         if (mainMenuButton != null)
             mainMenuButton.gameObject.SetActive(true);
 
-        StartCoroutine(FadeMenuCanvas(1f));
+        StartPauseFade(FadeMenuCanvas(1f));
     }
 
     void ShowPauseMenu()
     {
         Time.timeScale = 0f;
         isPaused = true;
+        UpdateFlightButtons();
+        RefreshFlightInstruction();
 
         if (gameOverMenu != null)
             gameOverMenu.SetActive(true);
@@ -255,11 +278,11 @@ public class GameController : MonoBehaviour
             gameOverText.text =
                 "<size=54><color=#FFE27A>Pausa</color></size>\n" +
                 "<size=26><color=#AAB6FF>Respira, ajusta y sigue.</color></size>\n\n" +
-                "<size=34>Obstaculos: <color=#FFFFFF>" + currentScore + "</color></size>\n" +
+                (IsTutorial ? "" : "<size=34>Obstaculos: <color=#FFFFFF>" + currentScore + "</color></size>\n") +
                 "<size=24>Objetivo: <color=#6DFF9C>" + GetObjectiveProgressText() + "</color></size>\n" +
-                "<size=28>Record: <color=#FFE27A>" + bestScore + "</color></size>\n" +
+                (IsTutorial ? "" : "<size=28>Record: <color=#FFE27A>" + bestScore + "</color></size>\n") +
                 "<size=24>Tiempo: " + elapsedTime.ToString("F2") + "s</size>\n\n" +
-                "<size=22><color=#BFC7D8>ESC para reanudar</color></size>";
+                (selectedControl == FlightControl.Keyboard ? "<size=22><color=#BFC7D8>ESC para reanudar</color></size>" : "");
         }
 
         if (resumeButton != null)
@@ -274,19 +297,19 @@ public class GameController : MonoBehaviour
         if (mainMenuButton != null)
             mainMenuButton.gameObject.SetActive(true);
 
-        StartCoroutine(FadeMenuCanvas(1f));
+        StartPauseFade(FadeMenuCanvas(1f));
     }
 
     void ResumeGame()
     {
-        if (isGameOver)
+        if (isGameOver || isCountingDown || isTransitioning || !isPaused)
         {
             return;
         }
 
         Time.timeScale = 1f;
         isPaused = false;
-        StartCoroutine(FadeOutPauseMenu());
+        StartPauseFade(FadeOutPauseMenu());
         RefreshHud();
     }
 
@@ -297,8 +320,9 @@ public class GameController : MonoBehaviour
             return;
         }
 
-        Time.timeScale = 1f;
-        SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+        isTransitioning = true;
+        restartBuildIndex = SceneManager.GetActiveScene().buildIndex;
+        SceneManager.LoadScene(restartBuildIndex);
     }
 
     public void ExitGame()
@@ -320,7 +344,7 @@ public class GameController : MonoBehaviour
 
     public void AddObstaclePoint(int amount = 1)
     {
-        if (isGameOver || isPaused || amount <= 0)
+        if (!IsPlaying || IsTutorial || amount <= 0)
         {
             return;
         }
@@ -333,8 +357,7 @@ public class GameController : MonoBehaviour
         {
             bestScore = currentScore;
             reachedNewRecord = true;
-            PlayerPrefs.SetInt(BestScoreKey, bestScore);
-            PlayerPrefs.Save();
+            RunSettings.SaveBestScore(selectedGameMode, selectedDifficulty, bestScore);
         }
 
         PlayScoreFeedback(amount, isNewRecord);
@@ -354,11 +377,19 @@ public class GameController : MonoBehaviour
         impactFlashRoutine = StartCoroutine(ImpactFlashRoutine());
     }
 
-    public void SetPursuitStatus(bool active, float remainingTime)
+    internal void SetPursuitStatus(PursuitPhase phase, float remainingTime)
     {
-        pursuitActive = active;
+        pursuitPhase = phase;
         pursuitRemainingTime = Mathf.Max(0f, remainingTime);
-        RefreshHud();
+    }
+
+    internal void RecordPursuitEscape()
+    {
+        if (IsPlaying && selectedGameMode == FlightMode.Pursuit)
+        {
+            pursuitEscapes++;
+            EvaluateRunObjective();
+        }
     }
 
     private void RefreshHud()
@@ -380,20 +411,24 @@ public class GameController : MonoBehaviour
 
         if (gameModeText != null)
         {
-            if (selectedGameMode == 3 && pursuitActive)
+            string mode = RunSettings.ModeNames[(int)selectedGameMode];
+            string status = "";
+            if (selectedGameMode == FlightMode.Pursuit)
             {
-                gameModeText.text = "<size=18><color=#AEB8C8>MODO</color></size>\n<size=24><b>Persecucion</b></size>\n<size=20><color=#FF4D5E>Perseguidor " + pursuitRemainingTime.ToString("F1") + "s</color></size>";
+                int seconds = Mathf.CeilToInt(pursuitRemainingTime);
+                status = pursuitPhase switch
+                {
+                    PursuitPhase.Warning => $"\n<size=20><color=#FFE27A>Embestida en {seconds} s</color></size>",
+                    PursuitPhase.Active => $"\n<size=20><color=#FF6475>En persecución · {seconds} s</color></size>",
+                    PursuitPhase.Respite => $"\n<size=20><color=#6DFF9C>Tregua · {seconds} s</color></size>",
+                    _ => ""
+                };
             }
-            else if (selectedGameMode == 3)
-            {
-                gameModeText.text = "<size=18><color=#AEB8C8>MODO</color></size>\n<size=24><b>Persecucion</b></size>\n<size=20><color=#BFC7D8>Sin amenaza</color></size>";
-            }
-            else
-            {
-                gameModeText.text = "<size=18><color=#AEB8C8>MODO</color></size>\n<size=24><b>" + GetModeName() + "</b></size>";
-            }
+
+            gameModeText.text = "<size=18><color=#AEB8C8>MODO</color></size>\n<size=24><b>" + mode + "</b></size>" + status;
         }
 
+        RefreshFlightInstruction();
         RefreshObjectiveHud();
     }
 
@@ -401,18 +436,37 @@ public class GameController : MonoBehaviour
     {
         Canvas parentCanvas = FindAnyObjectByType<Canvas>();
         Transform hudParent = parentCanvas != null ? parentCanvas.transform : transform;
+        if (RunSettings.UseMobileLayout && parentCanvas != null && parentCanvas.TryGetComponent(out CanvasScaler mobileScaler))
+        {
+            mobileScaler.referenceResolution = new Vector2(1080f, 720f);
+            mobileScaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
+        }
 
-        hudLeftPanel = CreateHudPanel("HudLeftPanel", hudParent, new Vector2(16f, -16f), new Vector2(230f, 245f), TextAnchor.UpperLeft);
+        hudLeftPanel = CreateHudPanel("HudLeftPanel", hudParent, new Vector2(16f, -16f), new Vector2(230f, IsTutorial ? 86f : 245f), TextAnchor.UpperLeft);
         hudRightPanel = CreateHudPanel("HudRightPanel", hudParent, new Vector2(-16f, -16f), new Vector2(170f, 86f), TextAnchor.UpperRight);
 
         StyleHudText(scoreText, new Vector2(18f, -18f), new Vector2(190f, 66f), TextAlignmentOptions.TopLeft);
         StyleHudText(bestScoreText, new Vector2(18f, -92f), new Vector2(190f, 58f), TextAlignmentOptions.TopLeft);
-        StyleHudText(gameModeText, new Vector2(18f, -156f), new Vector2(200f, 78f), TextAlignmentOptions.TopLeft);
+        StyleHudText(gameModeText, new Vector2(18f, IsTutorial ? -18f : -156f), new Vector2(200f, 78f), TextAlignmentOptions.TopLeft);
         StyleHudText(timerText, new Vector2(-18f, -14f), new Vector2(135f, 64f), TextAlignmentOptions.TopRight);
-        CreateScorePopupText(hudParent);
-        CreateRecordPopupText(hudParent);
+        if (IsTutorial)
+        {
+            scoreText?.gameObject.SetActive(false);
+            bestScoreText?.gameObject.SetActive(false);
+        }
+        else
+        {
+            CreateScorePopupText(hudParent);
+            CreateRecordPopupText(hudParent);
+        }
+
         CreateObjectiveText(hudParent);
-        CreateObjectivePopupText(hudParent);
+        if (!IsTutorial)
+        {
+            CreateObjectivePopupText(hudParent);
+        }
+        CreateFlightInstruction(hudParent);
+        ConfigureFlightButtons(hudParent);
         CreateImpactFlashImage(hudParent);
         ConfigureFeedbackAudio();
     }
@@ -605,25 +659,148 @@ public class GameController : MonoBehaviour
         rect.offsetMax = Vector2.zero;
     }
 
+    private void CreateFlightInstruction(Transform parent)
+    {
+        GameObject instruction = new GameObject("FlightInstruction", typeof(RectTransform), typeof(TextMeshProUGUI));
+        instruction.transform.SetParent(parent, false);
+        flightInstructionText = instruction.GetComponent<TextMeshProUGUI>();
+        flightInstructionText.font = objectiveText.font;
+        flightInstructionText.fontSize = 28f;
+        flightInstructionText.fontStyle = FontStyles.Bold;
+        flightInstructionText.alignment = TextAlignmentOptions.Center;
+        flightInstructionText.raycastTarget = false;
+
+        RectTransform rect = flightInstructionText.rectTransform;
+        rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.73f);
+        rect.sizeDelta = new Vector2(620f, 64f);
+    }
+
+    private void RefreshFlightInstruction()
+    {
+        if (flightInstructionText == null)
+        {
+            return;
+        }
+
+        string instruction = "";
+        if (IsPlaying && IsTutorial)
+        {
+            bool moveSideways = elapsedTime < RunSettings.TutorialSidewaysDuration;
+            instruction = selectedControl switch
+            {
+                FlightControl.Touch => moveSideways ? "Arrastra a un lado" : "Arrastra hacia arriba",
+                FlightControl.Gyroscope => moveSideways ? "Inclina a un lado" : "Inclina para subir",
+                _ => moveSideways ? "Muévete a un lado · A / D o ← / →" : "Sube · W o ↑"
+            };
+        }
+        else if (IsPlaying && pursuitPhase == PursuitPhase.Warning)
+        {
+            instruction = "<color=#FFE27A>¡Embestida! Cambia de trayectoria.</color>";
+        }
+
+        if (flightInstructionText.text != instruction)
+        {
+            flightInstructionText.text = instruction;
+        }
+    }
+
+    private void ConfigureFlightButtons(Transform parent)
+    {
+        if (!RunSettings.TouchAvailable && selectedControl != FlightControl.Gyroscope)
+        {
+            return;
+        }
+
+        pauseButton = CreateFlightButton(parent, "PauseFlight", "Pausa");
+        pauseButton.onClick.AddListener(TogglePause);
+        if (selectedControl == FlightControl.Gyroscope && drone != null && drone.TryGetComponent(out DroneController pilot))
+        {
+            recenterButton = CreateFlightButton(parent, "RecenterGyroscope", "Recentrar");
+            recenterButton.onClick.AddListener(pilot.RecenterGyroscope);
+        }
+
+        UpdateFlightButtons();
+    }
+
+    private Button CreateFlightButton(Transform parent, string objectName, string label)
+    {
+        GameObject buttonObject = new GameObject(objectName, typeof(RectTransform), typeof(Image), typeof(Button));
+        buttonObject.transform.SetParent(parent, false);
+        Button button = buttonObject.GetComponent<Button>();
+        button.targetGraphic = buttonObject.GetComponent<Image>();
+        button.navigation = new Navigation { mode = Navigation.Mode.None };
+
+        GameObject textObject = new GameObject("Label", typeof(RectTransform), typeof(TextMeshProUGUI));
+        textObject.transform.SetParent(buttonObject.transform, false);
+        TextMeshProUGUI text = textObject.GetComponent<TextMeshProUGUI>();
+        text.font = objectiveText.font;
+        text.raycastTarget = false;
+        text.rectTransform.anchorMin = Vector2.zero;
+        text.rectTransform.anchorMax = Vector2.one;
+        text.rectTransform.sizeDelta = Vector2.zero;
+
+        StyleMenuButton(button, label, new Color(0.08f, 0.13f, 0.2f, 0.92f));
+        text.fontSize = 30f;
+        RectTransform rect = (RectTransform)button.transform;
+        rect.pivot = Vector2.one;
+        rect.sizeDelta = new Vector2(180f, 104f);
+        return button;
+    }
+
+    private void UpdateFlightButtons()
+    {
+        if (pauseButton == null)
+        {
+            return;
+        }
+
+        Rect area = Screen.safeArea;
+        Vector2 topRight = new Vector2(area.xMax / Screen.width, area.yMax / Screen.height);
+        PositionFlightButton(pauseButton, topRight, new Vector2(-16f, -100f));
+        PositionFlightButton(recenterButton, topRight, new Vector2(-16f, -214f));
+    }
+
+    private void PositionFlightButton(Button button, Vector2 anchor, Vector2 offset)
+    {
+        if (button == null)
+        {
+            return;
+        }
+
+        button.gameObject.SetActive(IsPlaying);
+        RectTransform rect = (RectTransform)button.transform;
+        rect.anchorMin = rect.anchorMax = anchor;
+        rect.anchoredPosition = offset;
+    }
+
+    public bool IsFlightButtonUnder(Vector2 position)
+    {
+        return IsPlaying && pauseButton != null &&
+            (RectTransformUtility.RectangleContainsScreenPoint((RectTransform)pauseButton.transform, position) ||
+             (recenterButton != null && RectTransformUtility.RectangleContainsScreenPoint((RectTransform)recenterButton.transform, position)));
+    }
+
     private void ConfigureRunObjective()
     {
         int difficultyBonus = Mathf.Max(0, selectedDifficulty) * 10;
 
         switch (selectedGameMode)
         {
-            case 1:
+            case FlightMode.Tutorial:
+                objectiveTimeTarget = RunSettings.TutorialDuration;
+                objectiveTitle = "Completa el recorrido";
+                break;
+            case FlightMode.Zen:
                 objectiveScoreTarget = 40 + difficultyBonus;
                 objectiveTimeTarget = 75f;
                 objectiveTitle = "Vuelo limpio";
                 break;
-            case 2:
+            case FlightMode.Rush:
                 objectiveScoreTarget = 35 + difficultyBonus;
                 objectiveTimeTarget = 45f;
                 objectiveTitle = "Ruta express";
                 break;
-            case 3:
-                objectiveScoreTarget = 30 + difficultyBonus;
-                objectiveTimeTarget = 60f;
+            case FlightMode.Pursuit:
                 objectiveTitle = "Escapa del perseguidor";
                 break;
             default:
@@ -649,7 +826,17 @@ public class GameController : MonoBehaviour
 
     private string GetObjectiveProgressText()
     {
+        if (selectedGameMode == FlightMode.Pursuit)
+        {
+            return $"{Mathf.Min(pursuitEscapes, PursuitEscapeTarget)}/{PursuitEscapeTarget} persecuciones superadas";
+        }
+
         int shownTime = Mathf.FloorToInt(Mathf.Min(elapsedTime, objectiveTimeTarget));
+        if (IsTutorial)
+        {
+            return $"{shownTime}/{objectiveTimeTarget:0} s";
+        }
+
         return currentScore + "/" + objectiveScoreTarget + " obstaculos  |  " + shownTime + "/" + Mathf.FloorToInt(objectiveTimeTarget) + "s";
     }
 
@@ -660,11 +847,24 @@ public class GameController : MonoBehaviour
             return;
         }
 
-        if (currentScore >= objectiveScoreTarget || elapsedTime >= objectiveTimeTarget)
+        bool goalReached = selectedGameMode switch
+        {
+            FlightMode.Pursuit => pursuitEscapes >= PursuitEscapeTarget,
+            FlightMode.Tutorial => elapsedTime >= objectiveTimeTarget,
+            _ => currentScore >= objectiveScoreTarget || elapsedTime >= objectiveTimeTarget
+        };
+        if (goalReached)
         {
             objectiveCompleted = true;
             RefreshObjectiveHud();
-            ShowObjectiveCompletedPopup();
+            if (IsTutorial)
+            {
+                EndGame();
+            }
+            else
+            {
+                ShowObjectiveCompletedPopup();
+            }
         }
     }
 
@@ -1141,8 +1341,8 @@ public class GameController : MonoBehaviour
         }
 
         StyleMenuButton(resumeButton, "Reanudar", new Color(0.34f, 0.75f, 1f, 1f));
-        StyleMenuButton(restartButton, "Reintentar", new Color(0.38f, 0.84f, 0.58f, 1f));
-        StyleMenuButton(mainMenuButton, "Menu", new Color(0.55f, 0.65f, 0.82f, 1f));
+        StyleMenuButton(restartButton, IsTutorial ? "Repetir" : "Reintentar", new Color(0.38f, 0.84f, 0.58f, 1f));
+        StyleMenuButton(mainMenuButton, "Menú", new Color(0.55f, 0.65f, 0.82f, 1f));
         StyleMenuButton(exitButton, "Salir", new Color(0.95f, 0.4f, 0.45f, 1f));
     }
 
@@ -1266,21 +1466,6 @@ public class GameController : MonoBehaviour
             startMenu.SetActive(false);
     }
 
-    private string GetModeName()
-    {
-        switch (selectedGameMode)
-        {
-            case 1:
-                return "Zen";
-            case 2:
-                return "Rush";
-            case 3:
-                return "Persecucion";
-            default:
-                return "Clasico";
-        }
-    }
-
     private IEnumerator SceneIntroRoutine()
     {
         float elapsed = 0f;
@@ -1294,28 +1479,7 @@ public class GameController : MonoBehaviour
         }
 
         SetOverlayAlpha(0f);
-        yield return StartCoroutine(CountdownToStart());
-    }
-
-    private IEnumerator ReloadSceneWithFade()
-    {
-        isTransitioning = true;
-
-        float elapsed = 0f;
-        while (elapsed < transitionDuration)
-        {
-            elapsed += Time.unscaledDeltaTime;
-            float progress = Mathf.Clamp01(elapsed / transitionDuration);
-            SetOverlayAlpha(Mathf.SmoothStep(0f, 1f, progress));
-            yield return null;
-        }
-
-        elapsedTime = 0f;
-        currentScore = 0;
-        reachedNewRecord = false;
-        isGameOver = false;
-        isPaused = false;
-        SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+        yield return CountdownToStart(IsTutorial ? 3 : 1);
     }
 
     private IEnumerator FadeMenuCanvas(float targetAlpha)
@@ -1347,8 +1511,18 @@ public class GameController : MonoBehaviour
 
     private IEnumerator FadeOutPauseMenu()
     {
-        yield return StartCoroutine(FadeMenuCanvas(0f));
+        yield return FadeMenuCanvas(0f);
         HideMenus();
+    }
+
+    private void StartPauseFade(IEnumerator fade)
+    {
+        if (pauseFade != null)
+        {
+            StopCoroutine(pauseFade);
+        }
+
+        pauseFade = StartCoroutine(fade);
     }
 
     private void SetOverlayAlpha(float alpha)

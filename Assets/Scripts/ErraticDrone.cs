@@ -2,165 +2,110 @@ using UnityEngine;
 
 public class ErraticDroneMovement : MonoBehaviour
 {
-    public float speed = 5f;
-    public Transform targetDrone;
-    public float verticalAmplitude = 3f;
-    public float verticalSpeed = 1f;
-    public bool destabilizesTarget = true;
-    public float destabilizeRadius = 8f;
-    public float destabilizeStrength = 0.42f;
-    public float destabilizeCooldown = 0.35f;
-    public float sideOffset = 4f;
-    public float followDistance = 8f;
-    public float pursuitDuration = 10f;
-    public float retreatSpeedMultiplier = 1.6f;
+    private const float ChargeDuration = 1.4f;
 
-    private Vector3 targetPosition;
-    private float startY;
-    private float pursuitStartTime;
+    [SerializeField, Min(0f)] private float destabilizeRadius = 9f;
+    [SerializeField, Min(0f)] private float destabilizeStrength = 0.42f;
+    [SerializeField, Min(0.05f)] private float destabilizeCooldown = 0.35f;
+
+    private Transform target;
+    private DroneController pilot;
+    private Rigidbody body;
+    private Collider[] hitboxes;
+    private Vector2 chargeTarget;
+    private float speed;
+    private float side;
+    private float flightHeight;
+    private float age;
     private float nextDestabilizeTime;
-    private DroneController targetController;
 
-    public bool IsThreatActive => targetDrone != null && Time.time - pursuitStartTime < pursuitDuration;
-    public bool ShouldShowAlert => IsThreatActive && targetDrone != null && Vector3.Distance(transform.position, targetDrone.position) <= destabilizeRadius * 2.2f;
-    public float ThreatRemainingTime => Mathf.Max(0f, pursuitDuration - (Time.time - pursuitStartTime));
+    public bool IsThreatActive { get; private set; }
 
-    void Start()
+    public void BeginPursuit(Transform player, Vector2 warnedPosition, float approachSide, float approachSpeed)
     {
-        startY = transform.position.y;
-        pursuitStartTime = Time.time;
-        ConfigureAsHazard();
-        SetUpMovement();
-    }
+        target = player;
+        pilot = player.GetComponent<DroneController>();
+        chargeTarget = warnedPosition;
+        side = approachSide;
+        speed = approachSpeed;
+        flightHeight = transform.position.y;
+        IsThreatActive = true;
 
-    public void SetUpMovement()
-    {
-        if (targetDrone == null)
-        {
-            return;
-        }
-
-        targetController = targetDrone.GetComponent<DroneController>();
-        targetPosition = GetPursuitPosition();
-    }
-
-    private void ConfigureAsHazard()
-    {
         gameObject.tag = "Obstacle";
-
-        Rigidbody body = GetComponent<Rigidbody>();
-        if (body == null)
+        if (!TryGetComponent(out body))
         {
             body = gameObject.AddComponent<Rigidbody>();
         }
 
         body.isKinematic = true;
         body.useGravity = false;
+        body.interpolation = RigidbodyInterpolation.Interpolate;
 
-        Collider[] colliders = GetComponentsInChildren<Collider>(true);
-        if (colliders.Length == 0)
+        hitboxes = GetComponentsInChildren<Collider>(true);
+        if (hitboxes.Length == 0)
         {
-            SphereCollider sphereCollider = gameObject.AddComponent<SphereCollider>();
-            sphereCollider.radius = 1.6f;
-            colliders = new Collider[] { sphereCollider };
+            SphereCollider fallback = gameObject.AddComponent<SphereCollider>();
+            fallback.radius = 1.25f;
+            hitboxes = new Collider[] { fallback };
         }
 
-        for (int i = 0; i < colliders.Length; i++)
+        foreach (Collider hitbox in hitboxes)
         {
-            if (colliders[i] != null)
-            {
-                colliders[i].isTrigger = true;
-            }
+            hitbox.isTrigger = true;
         }
 
-        Renderer[] renderers = GetComponentsInChildren<Renderer>(true);
-        for (int i = 0; i < renderers.Length; i++)
+        Color warningColor = new Color(1f, 0.18f, 0.08f);
+        var properties = new MaterialPropertyBlock();
+        properties.SetColor("_BaseColor", warningColor);
+        properties.SetColor("_Color", warningColor);
+        foreach (Renderer part in GetComponentsInChildren<Renderer>())
         {
-            if (renderers[i] == null)
-            {
-                continue;
-            }
-
-            Material[] materials = renderers[i].materials;
-            for (int materialIndex = 0; materialIndex < materials.Length; materialIndex++)
-            {
-                ApplyWarningColor(materials[materialIndex]);
-            }
+            part.SetPropertyBlock(properties);
         }
     }
 
-    private void ApplyWarningColor(Material material)
+    public void BeginRetreat()
     {
-        if (material == null)
+        IsThreatActive = false;
+        foreach (Collider hitbox in hitboxes)
+        {
+            hitbox.enabled = false;
+        }
+
+        Destroy(gameObject, 2f);
+    }
+
+    void FixedUpdate()
+    {
+        if (target == null || body == null)
         {
             return;
         }
 
-        Color warningColor = new Color(1f, 0.18f, 0.08f, 1f);
-        if (material.HasProperty("_BaseColor"))
+        float step = Time.fixedDeltaTime;
+        if (!IsThreatActive)
         {
-            material.SetColor("_BaseColor", warningColor);
+            Vector3 retreat = new Vector3(side * 0.35f, 0.4f, -1f);
+            body.MovePosition(body.position + retreat * (speed * 1.5f * step));
+            return;
         }
 
-        if (material.HasProperty("_Color"))
-        {
-            material.SetColor("_Color", warningColor);
-        }
-    }
+        age += step;
+        flightHeight = Mathf.MoveTowards(flightHeight, target.position.y, 2.6f * step);
+        float lateralOffset = side * (4.5f + Mathf.Sin(age * 1.7f) * 1.75f);
+        Vector3 destination = age < ChargeDuration
+            ? new Vector3(chargeTarget.x, chargeTarget.y, target.position.z - 2f)
+            : new Vector3(target.position.x + lateralOffset, flightHeight + Mathf.Sin(age * 2.2f) * 1.5f, target.position.z + 3.8f);
+        body.MovePosition(Vector3.MoveTowards(body.position, destination, speed * step));
 
-    void Update()
-    {
-        if (targetDrone == null)
+        if (pilot == null || Time.time < nextDestabilizeTime ||
+            (body.position - target.position).sqrMagnitude > destabilizeRadius * destabilizeRadius)
         {
             return;
         }
 
-        if (IsThreatActive)
-        {
-            targetPosition = GetPursuitPosition();
-            transform.position = Vector3.MoveTowards(transform.position, targetPosition, speed * Time.deltaTime);
-        }
-        else
-        {
-            transform.Translate(Vector3.back * speed * retreatSpeedMultiplier * Time.deltaTime, Space.World);
-        }
-
-        float newY = startY + Mathf.Sin(Time.time * verticalSpeed) * verticalAmplitude;
-        transform.position = new Vector3(transform.position.x, newY, transform.position.z);
-        if (IsThreatActive)
-        {
-            TryDestabilizeTarget();
-        }
-        else if (transform.position.z < targetDrone.position.z - 45f)
-        {
-            Destroy(gameObject);
-        }
-    }
-
-    private Vector3 GetPursuitPosition()
-    {
-        float side = Mathf.Sin(Time.time * 1.3f) * sideOffset;
-        return targetDrone.position + new Vector3(side, 0f, followDistance);
-    }
-
-    private void TryDestabilizeTarget()
-    {
-        if (!destabilizesTarget || targetController == null || Time.time < nextDestabilizeTime)
-        {
-            return;
-        }
-
-        float distance = Vector3.Distance(transform.position, targetDrone.position);
-        if (distance > destabilizeRadius)
-        {
-            return;
-        }
-
-        Vector3 direction = (targetDrone.position - transform.position).normalized;
-        float sideImpulse = Mathf.Sign(direction.x == 0f ? Mathf.Sin(Time.time) : direction.x) * destabilizeStrength;
-        float verticalImpulse = Mathf.Sin(Time.time * 4f) * destabilizeStrength * 0.45f;
-
-        targetController.ApplyInstability(new Vector2(sideImpulse, verticalImpulse));
+        Vector2 impulse = new Vector2(-side, Mathf.Sin(age * 4f) * 0.45f) * destabilizeStrength;
+        pilot.ApplyInstability(impulse);
         nextDestabilizeTime = Time.time + destabilizeCooldown;
     }
 }

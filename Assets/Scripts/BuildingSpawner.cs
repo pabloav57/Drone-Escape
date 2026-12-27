@@ -3,9 +3,6 @@ using UnityEngine;
 
 public class BuildingSpawner : MonoBehaviour
 {
-    private const string DifficultyKey = "SelectedDifficulty";
-    private const string GameModeKey = "SelectedGameMode";
-
     public GameObject buildingPrefab;
     public Transform drone;
     public float spawnInterval = 3f;
@@ -41,13 +38,19 @@ public class BuildingSpawner : MonoBehaviour
     private float currentSpawnInterval;
     private float currentBuildingSpeed;
     private float difficultyMultiplier = 1f;
-    private int selectedGameMode;
+    private FlightMode selectedGameMode;
     private Material[] buildingMaterials;
 
     void Start()
     {
-        selectedGameMode = PlayerPrefs.GetInt(GameModeKey, 0);
-        SetDifficulty(PlayerPrefs.GetInt(DifficultyKey, 1));
+        selectedGameMode = RunSettings.Mode;
+        if (selectedGameMode == FlightMode.Tutorial)
+        {
+            enabled = false;
+            return;
+        }
+
+        SetDifficulty(RunSettings.Difficulty);
         ApplyGameModeTuning();
         currentSpawnInterval = spawnInterval;
         currentBuildingSpeed = buildingSpeed;
@@ -106,21 +109,21 @@ public class BuildingSpawner : MonoBehaviour
     {
         switch (selectedGameMode)
         {
-            case 1: // Zen
+            case FlightMode.Zen:
                 spawnInterval *= 1.35f;
                 minSpawnInterval *= 1.4f;
                 buildingSpeed *= 0.8f;
                 maxBuildingSpeed *= 0.85f;
                 centralSafeWidth *= 1.35f;
                 break;
-            case 2: // Rush
+            case FlightMode.Rush:
                 spawnInterval *= 0.85f;
                 minSpawnInterval *= 0.85f;
                 buildingSpeed *= 1.15f;
                 maxBuildingSpeed *= 1.2f;
                 centralSafeWidth = Mathf.Max(22f, centralSafeWidth * 0.9f);
                 break;
-            case 3: // Persecucion
+            case FlightMode.Pursuit:
                 spawnInterval *= 1.1f;
                 minSpawnInterval *= 1.05f;
                 buildingSpeed *= 1.05f;
@@ -163,9 +166,13 @@ public class BuildingSpawner : MonoBehaviour
         building.transform.localScale = new Vector3(width, height, width);
         ApplyBuildingStyle(building, height, width);
 
-        BoxCollider collider = building.GetComponent<BoxCollider>() ?? building.AddComponent<BoxCollider>();
+        if (!building.TryGetComponent(out BoxCollider collider))
+        {
+            collider = building.AddComponent<BoxCollider>();
+        }
+
         collider.size = Vector3.one;
-        collider.center = Vector3.up * 0.5f;
+        collider.center = Vector3.zero;
         collider.isTrigger = false;
 
         if (!activeBuildings.Contains(building))

@@ -4,8 +4,9 @@ using UnityEngine;
 [RequireComponent(typeof(Rigidbody))]
 public class DroneController : MonoBehaviour
 {
-    private const string ControlModeKey = "UseGyroscope";
     private const string SkinKey = "SelectedSkin";
+    private const float TiltDeadZone = 3f;
+    private const float FullTilt = 24f;
 
     public float lateralSpeed = 5f;
     public float verticalSpeed = 5f;
@@ -23,7 +24,14 @@ public class DroneController : MonoBehaviour
 
     private bool isColliding;
     private Rigidbody rb;
-    private bool useGyroscope;
+    private FlightControl flightControl;
+    private Vector2 pilotInput;
+    private int flightFingerId = -1;
+    private Vector2 touchOrigin;
+    private Quaternion neutralAttitude;
+    private float neutralSidewaysTilt;
+    private ScreenOrientation calibratedOrientation;
+    private bool gyroCalibrated;
     private Vector3 smoothedVelocity;
     private Vector2 instabilityInput;
     private Renderer[] droneRenderers;
@@ -54,20 +62,13 @@ public class DroneController : MonoBehaviour
             skinController = gameObject.AddComponent<DroneSkinController>();
         }
 
-        useGyroscope = PlayerPrefs.GetInt(ControlModeKey, 0) == 1;
-
+        flightControl = RunSettings.Control;
         skinController.ApplySkin(PlayerPrefs.GetInt(SkinKey, 0));
 
-        if (SystemInfo.supportsGyroscope)
+        if (flightControl == FlightControl.Gyroscope)
         {
+            Input.compensateSensors = true;
             Input.gyro.enabled = true;
-
-            if (Application.isMobilePlatform)
-            {
-                useGyroscope = true;
-                PlayerPrefs.SetInt(ControlModeKey, 1);
-                PlayerPrefs.Save();
-            }
         }
     }
 
@@ -79,9 +80,12 @@ public class DroneController : MonoBehaviour
             return;
         }
 
-        Vector2 input = useGyroscope && SystemInfo.supportsGyroscope ? ReadGyroscopeInput() : ReadKeyboardInput();
-        input += instabilityInput;
-        input = Vector2.ClampMagnitude(input, 1f);
+        if (gameController != null && !gameController.IsPlaying)
+        {
+            return;
+        }
+
+        Vector2 input = Vector2.ClampMagnitude(pilotInput + instabilityInput, 1f);
         instabilityInput = Vector2.Lerp(instabilityInput, Vector2.zero, instabilityRecoverySpeed * Time.fixedDeltaTime);
 
         MoveDrone(input);
@@ -90,13 +94,29 @@ public class DroneController : MonoBehaviour
 
     void Update()
     {
-        if (isColliding)
+        if (isColliding || (gameController != null && !gameController.IsPlaying))
         {
+            flightFingerId = -1;
+            pilotInput = Vector2.zero;
+            movementSoundController?.StopMovementSounds();
+            spaceSoundController?.StopSpaceSound();
             return;
         }
 
-        Vector2 audioInput = useGyroscope && SystemInfo.supportsGyroscope ? ReadGyroscopeInput() : ReadKeyboardInput();
-        HandleMovementSounds(audioInput.x, audioInput.y);
+        switch (flightControl)
+        {
+            case FlightControl.Touch:
+                pilotInput = ReadTouchInput();
+                break;
+            case FlightControl.Gyroscope:
+                pilotInput = ReadGyroscopeInput();
+                break;
+            default:
+                pilotInput = ReadKeyboardInput();
+                break;
+        }
+
+        HandleMovementSounds(pilotInput.x, pilotInput.y);
     }
 
     void OnCollisionEnter(Collision collision)
@@ -115,25 +135,10 @@ public class DroneController : MonoBehaviour
         }
     }
 
-    void OnCollisionExit(Collision collision)
+    public void RecenterGyroscope()
     {
-        if (IsDangerousHit(collision.transform))
-        {
-            isColliding = false;
-        }
-    }
-
-    public void ToggleGyroscope()
-    {
-        if (!SystemInfo.supportsGyroscope)
-        {
-            Debug.Log("El dispositivo no soporta giroscopio.");
-            return;
-        }
-
-        useGyroscope = !useGyroscope;
-        PlayerPrefs.SetInt(ControlModeKey, useGyroscope ? 1 : 0);
-        PlayerPrefs.Save();
+        gyroCalibrated = false;
+        pilotInput = Vector2.zero;
     }
 
     public void ApplyInstability(Vector2 impulse)
@@ -178,7 +183,12 @@ public class DroneController : MonoBehaviour
                 return false;
             }
 
-            if (current.GetComponent<ErraticDroneMovement>() != null || current.GetComponent<ObstacleMovement>() != null)
+            if (current.TryGetComponent(out ErraticDroneMovement pursuer))
+            {
+                return pursuer.IsThreatActive;
+            }
+
+            if (current.GetComponent<ObstacleMovement>() != null)
             {
                 return true;
             }
@@ -201,8 +211,56 @@ public class DroneController : MonoBehaviour
 
     private Vector2 ReadGyroscopeInput()
     {
-        Vector3 gyroInput = Input.gyro.rotationRate;
-        return new Vector2(gyroInput.y, -gyroInput.x);
+        Quaternion deviceAttitude = Input.gyro.attitude;
+        Vector3 gravity = Input.gyro.gravity;
+        if (Quaternion.Dot(deviceAttitude, deviceAttitude) < 0.5f || gravity.sqrMagnitude < 0.01f)
+        {
+            return Vector2.zero;
+        }
+
+        // The device attitude uses right-handed coordinates.
+        Quaternion attitude = new Quaternion(deviceAttitude.x, deviceAttitude.y, -deviceAttitude.z, -deviceAttitude.w);
+        float sidewaysTilt = Mathf.Asin(Mathf.Clamp(gravity.normalized.x, -1f, 1f)) * Mathf.Rad2Deg;
+        if (!gyroCalibrated || calibratedOrientation != Screen.orientation)
+        {
+            neutralAttitude = attitude;
+            neutralSidewaysTilt = sidewaysTilt;
+            calibratedOrientation = Screen.orientation;
+            gyroCalibrated = true;
+        }
+
+        Quaternion tilt = Quaternion.Inverse(neutralAttitude) * attitude;
+        Vector3 screenNormal = tilt * Vector3.forward;
+        float verticalTilt = Mathf.Atan2(screenNormal.y, screenNormal.z) * Mathf.Rad2Deg;
+        return new Vector2(ScaleTilt(sidewaysTilt - neutralSidewaysTilt), ScaleTilt(verticalTilt));
+    }
+
+    private static float ScaleTilt(float degrees)
+    {
+        return Mathf.Sign(degrees) * Mathf.InverseLerp(TiltDeadZone, FullTilt, Mathf.Abs(degrees));
+    }
+
+    private Vector2 ReadTouchInput()
+    {
+        for (int i = 0; i < Input.touchCount; i++)
+        {
+            Touch touch = Input.GetTouch(i);
+            if (flightFingerId == -1 && touch.phase == TouchPhase.Began &&
+                (gameController == null || !gameController.IsFlightButtonUnder(touch.position)))
+            {
+                flightFingerId = touch.fingerId;
+                touchOrigin = touch.position;
+            }
+
+            if (touch.fingerId == flightFingerId && touch.phase != TouchPhase.Ended && touch.phase != TouchPhase.Canceled)
+            {
+                float radius = Mathf.Max(1f, Mathf.Min(Screen.width, Screen.height) * 0.15f);
+                return Vector2.ClampMagnitude((touch.position - touchOrigin) / radius, 1f);
+            }
+        }
+
+        flightFingerId = -1;
+        return Vector2.zero;
     }
 
     private void MoveDrone(Vector2 input)

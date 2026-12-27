@@ -29,8 +29,8 @@ public class SpaceSoundController : MonoBehaviour
             return;
         }
 
-        audioSource.volume = Mathf.Lerp(audioSource.volume, targetVolume, responseSpeed * Time.deltaTime);
-        audioSource.pitch = Mathf.Lerp(audioSource.pitch, targetPitch, responseSpeed * Time.deltaTime);
+        audioSource.volume = Mathf.Lerp(audioSource.volume, targetVolume, responseSpeed * Time.unscaledDeltaTime);
+        audioSource.pitch = Mathf.Lerp(audioSource.pitch, targetPitch, responseSpeed * Time.unscaledDeltaTime);
 
         if (audioSource.isPlaying && audioSource.volume < 0.02f && Mathf.Approximately(targetVolume, 0f))
         {

@@ -7,20 +7,8 @@ using UnityEngine.UI;
 
 public class MainMenu : MonoBehaviour
 {
-    private const string DifficultyKey = "SelectedDifficulty";
-    private const string ControlModeKey = "UseGyroscope";
     private const string SkinKey = "SelectedSkin";
-    private const string BestScoreKey = "BestObstacleScore";
-    private const string GameModeKey = "SelectedGameMode";
-    private const string PursuitEnabledKey = "PursuitEnabled";
     private static MainMenu activeInstance;
-
-    private static readonly List<string> GameModeNames = new List<string>
-    {
-        "Clasico",
-        "Zen",
-        "Rush"
-    };
 
     private static readonly List<string> SkinNames = new List<string>
     {
@@ -51,9 +39,9 @@ public class MainMenu : MonoBehaviour
     public float previewFloatAmount = 4f;
     public float previewFloatSpeed = 1.8f;
     public Button startButton;
+    public Button controlButton;
 
-    private bool useGyroscope;
-    private bool pursuitEnabled;
+    private FlightControl selectedControl;
     private bool isTransitioning;
     private Vector3 startButtonBaseScale;
     private RectTransform[] floatingPreviewRects;
@@ -93,15 +81,15 @@ public class MainMenu : MonoBehaviour
 
         if (difficultyDropdown != null)
         {
-            difficultyDropdown.value = PlayerPrefs.GetInt(DifficultyKey, 1);
+            difficultyDropdown.SetValueWithoutNotify(RunSettings.Difficulty);
+            difficultyDropdown.onValueChanged.AddListener(OnDifficultyChanged);
         }
 
         SetupSkinDropdown();
         SetupModeDropdown();
         SetupAudioControls();
 
-        useGyroscope = PlayerPrefs.GetInt(ControlModeKey, 0) == 1;
-        pursuitEnabled = PlayerPrefs.GetInt(PursuitEnabledKey, PlayerPrefs.GetInt(GameModeKey, 0) == 3 ? 1 : 0) == 1;
+        selectedControl = RunSettings.Control;
         UpdateControlStatusText();
         UpdateBestScoreText();
         UpdateSkinPreviewText();
@@ -132,7 +120,7 @@ public class MainMenu : MonoBehaviour
 
     public void StartGame()
     {
-        if (isTransitioning)
+        if (activeInstance != this || isTransitioning)
         {
             return;
         }
@@ -145,22 +133,26 @@ public class MainMenu : MonoBehaviour
 
         int difficultyIndex = difficultyDropdown.value;
         int selectedSkin = skinDropdown != null ? skinDropdown.value : PlayerPrefs.GetInt(SkinKey, 0);
-        int selectedMode = modeDropdown != null ? modeDropdown.value : Mathf.Clamp(PlayerPrefs.GetInt(GameModeKey, 0), 0, GameModeNames.Count - 1);
-
-        PlayerPrefs.SetInt(DifficultyKey, difficultyIndex);
-        PlayerPrefs.SetInt(ControlModeKey, useGyroscope ? 1 : 0);
+        RunSettings.SelectDifficulty(difficultyIndex);
+        RunSettings.SelectControl(selectedControl);
+        RunSettings.SelectMode(SelectedMode);
         PlayerPrefs.SetInt(SkinKey, selectedSkin);
-        PlayerPrefs.SetInt(PursuitEnabledKey, pursuitEnabled ? 1 : 0);
-        PlayerPrefs.SetInt(GameModeKey, pursuitEnabled ? 3 : selectedMode);
         PlayerPrefs.Save();
 
+        isTransitioning = true;
         SceneManager.LoadScene("GameScene");
     }
 
     public void ToggleControlMode()
     {
-        useGyroscope = !useGyroscope;
-        PlayerPrefs.SetInt(ControlModeKey, useGyroscope ? 1 : 0);
+        do
+        {
+            selectedControl = (FlightControl)(((int)selectedControl + 1) % 3);
+        }
+        while ((selectedControl == FlightControl.Touch && !RunSettings.TouchAvailable) ||
+               (selectedControl == FlightControl.Gyroscope && !RunSettings.GyroscopeAvailable));
+
+        RunSettings.SelectControl(selectedControl);
         PlayerPrefs.Save();
         UpdateControlStatusText();
     }
@@ -185,23 +177,10 @@ public class MainMenu : MonoBehaviour
             return;
         }
 
-        PlayerPrefs.SetInt(GameModeKey, modeDropdown.value);
-        if (pursuitEnabled)
-        {
-            PlayerPrefs.SetInt(PursuitEnabledKey, 1);
-        }
-
+        RunSettings.SelectMode(SelectedMode);
         PlayerPrefs.Save();
         UpdateModePreviewText();
-    }
-
-    public void TogglePursuitMode()
-    {
-        pursuitEnabled = !pursuitEnabled;
-        PlayerPrefs.SetInt(PursuitEnabledKey, pursuitEnabled ? 1 : 0);
-        PlayerPrefs.Save();
-        UpdateModePreviewText();
-        UpdatePursuitToggleButton();
+        UpdateBestScoreText();
     }
 
     public void OnVolumeChanged()
@@ -283,17 +262,16 @@ public class MainMenu : MonoBehaviour
             return;
         }
 
-        int savedMode = PlayerPrefs.GetInt(GameModeKey, 0);
-        int selectedMode = Mathf.Clamp(savedMode == 3 ? 0 : savedMode, 0, GameModeNames.Count - 1);
-
-        if (modeDropdown.options.Count != GameModeNames.Count)
+        FlightMode selectedMode = RunSettings.Mode;
+        modeDropdown.onValueChanged.RemoveListener(OnModeDropdownValueChanged);
+        modeDropdown.ClearOptions();
+        modeDropdown.AddOptions(new List<string>(RunSettings.ModeNames));
+        if (modeDropdown.template != null)
         {
-            modeDropdown.ClearOptions();
-            modeDropdown.AddOptions(GameModeNames);
+            modeDropdown.template.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 190f);
         }
 
-        modeDropdown.onValueChanged.RemoveListener(OnModeDropdownValueChanged);
-        modeDropdown.value = selectedMode;
+        modeDropdown.SetValueWithoutNotify((int)selectedMode);
         modeDropdown.onValueChanged.AddListener(OnModeDropdownValueChanged);
     }
 
@@ -381,6 +359,12 @@ public class MainMenu : MonoBehaviour
         }
 
         menuFont = ResolveMenuFont();
+        CanvasScaler canvasScaler = startMenu.GetComponentInParent<CanvasScaler>();
+        if (RunSettings.UseMobileLayout && canvasScaler != null)
+        {
+            canvasScaler.referenceResolution = new Vector2(960f, 720f);
+            canvasScaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
+        }
 
         RectTransform menuRect = startMenu.GetComponent<RectTransform>();
         if (menuRect != null)
@@ -434,7 +418,6 @@ public class MainMenu : MonoBehaviour
         StylePreviewText(controlStatusText, new Vector2(250f, -38f), 18, new Color(0.72f, 0.79f, 0.9f, 1f));
         StylePreviewText(volumeStatusText, new Vector2(250f, -88f), 17, new Color(0.72f, 0.79f, 0.9f, 1f));
 
-        StylePursuitToggleButton();
         StyleControlToggleButton();
         StyleStartButton();
         HideLegacyMenuText();
@@ -551,17 +534,18 @@ public class MainMenu : MonoBehaviour
 
     private void StyleControlToggleButton()
     {
-        Button controlButton = FindButtonByText("Giroscopio");
         if (controlButton == null)
         {
             return;
         }
 
+        controlButton.onClick.AddListener(ToggleControlMode);
+        controlButton.gameObject.SetActive(RunSettings.TouchAvailable || RunSettings.GyroscopeAvailable);
         RectTransform buttonRect = controlButton.GetComponent<RectTransform>();
         if (buttonRect != null)
         {
             buttonRect.SetParent(startMenu.transform, false);
-            PositionRect(buttonRect, new Vector2(250f, -140f), new Vector2(220f, 42f));
+            PositionRect(buttonRect, new Vector2(250f, -145f), new Vector2(220f, 56f));
         }
 
         Image buttonImage = controlButton.GetComponent<Image>();
@@ -577,113 +561,16 @@ public class MainMenu : MonoBehaviour
         colors.selectedColor = colors.highlightedColor;
         controlButton.colors = colors;
 
-        Text buttonText = controlButton.GetComponentInChildren<Text>(true);
+        TextMeshProUGUI buttonText = controlButton.GetComponentInChildren<TextMeshProUGUI>(true);
         if (buttonText != null)
         {
-            buttonText.font = menuFont;
+            StretchToParent(buttonText.rectTransform);
             buttonText.text = "Cambiar control";
-            buttonText.fontSize = 15;
-            buttonText.fontStyle = FontStyle.Bold;
-            buttonText.alignment = TextAnchor.MiddleCenter;
+            buttonText.fontSize = 22;
+            buttonText.fontStyle = FontStyles.Bold;
+            buttonText.alignment = TextAlignmentOptions.Center;
             buttonText.color = new Color(0.9f, 0.96f, 1f, 1f);
         }
-    }
-
-    private void StylePursuitToggleButton()
-    {
-        Button pursuitButton = GetOrCreateButton("PursuitToggleButton", startMenu.transform);
-        pursuitButton.onClick.RemoveListener(TogglePursuitMode);
-        pursuitButton.onClick.AddListener(TogglePursuitMode);
-
-        RectTransform buttonRect = pursuitButton.GetComponent<RectTransform>();
-        if (buttonRect != null)
-        {
-            PositionRect(buttonRect, new Vector2(-110f, -145f), new Vector2(250f, 48f));
-        }
-
-        UpdatePursuitToggleButton();
-    }
-
-    private void UpdatePursuitToggleButton()
-    {
-        if (startMenu == null)
-        {
-            return;
-        }
-
-        Transform pursuitTransform = startMenu.transform.Find("PursuitToggleButton");
-        Button pursuitButton = pursuitTransform != null ? pursuitTransform.GetComponent<Button>() : null;
-        if (pursuitButton == null)
-        {
-            return;
-        }
-
-        Color buttonColor = pursuitEnabled
-            ? new Color(0.85f, 0.22f, 0.24f, 1f)
-            : new Color(0.16f, 0.22f, 0.32f, 0.95f);
-
-        Image buttonImage = pursuitButton.GetComponent<Image>();
-        if (buttonImage != null)
-        {
-            buttonImage.color = buttonColor;
-        }
-
-        ColorBlock colors = pursuitButton.colors;
-        colors.normalColor = buttonColor;
-        colors.highlightedColor = Color.Lerp(buttonColor, Color.white, 0.16f);
-        colors.pressedColor = Color.Lerp(buttonColor, Color.black, 0.12f);
-        colors.selectedColor = colors.highlightedColor;
-        pursuitButton.colors = colors;
-
-        Text buttonText = pursuitButton.GetComponentInChildren<Text>(true);
-        if (buttonText != null)
-        {
-            buttonText.font = menuFont;
-            buttonText.text = pursuitEnabled ? "Persecucion: SI" : "Persecucion: NO";
-            buttonText.fontSize = 18;
-            buttonText.fontStyle = FontStyle.Bold;
-            buttonText.alignment = TextAnchor.MiddleCenter;
-            buttonText.color = Color.white;
-        }
-    }
-
-    private Button GetOrCreateButton(string objectName, Transform parent)
-    {
-        Transform existing = parent.Find(objectName);
-        Button button = existing != null ? existing.GetComponent<Button>() : null;
-        if (button != null)
-        {
-            return button;
-        }
-
-        GameObject buttonObject = new GameObject(objectName, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Button));
-        buttonObject.transform.SetParent(parent, false);
-
-        GameObject textObject = new GameObject("Text", typeof(RectTransform), typeof(CanvasRenderer), typeof(Text));
-        textObject.transform.SetParent(buttonObject.transform, false);
-        StretchToParent(textObject.GetComponent<RectTransform>());
-
-        return buttonObject.GetComponent<Button>();
-    }
-
-    private Button FindButtonByText(string textValue)
-    {
-        Text[] texts = FindObjectsByType<Text>(FindObjectsInactive.Include);
-        for (int i = 0; i < texts.Length; i++)
-        {
-            if (texts[i] == null || texts[i].text != textValue)
-            {
-                continue;
-            }
-
-            Button button = texts[i].GetComponentInParent<Button>(true);
-            if (button != null)
-            {
-                return button;
-            }
-        }
-
-        return null;
     }
 
     private void HideLegacyMenuText()
@@ -797,25 +684,29 @@ public class MainMenu : MonoBehaviour
             return;
         }
 
-        if (useGyroscope && SystemInfo.supportsGyroscope)
+        controlStatusText.text = selectedControl switch
         {
-            controlStatusText.text = "Control: Giroscopio";
-        }
-        else if (useGyroscope)
-        {
-            controlStatusText.text = "Control: Teclado (sin giroscopio)";
-        }
-        else
-        {
-            controlStatusText.text = "Control: Teclado";
-        }
+            FlightControl.Touch => "Control táctil",
+            FlightControl.Gyroscope => "Control por inclinación",
+            _ => "Control con teclado"
+        };
     }
+
+    private FlightMode SelectedMode => modeDropdown != null ? (FlightMode)modeDropdown.value : RunSettings.Mode;
 
     private void UpdateBestScoreText()
     {
+        bool showRecords = SelectedMode != FlightMode.Tutorial;
+        if (difficultyDropdown != null)
+        {
+            difficultyDropdown.interactable = showRecords;
+        }
+
         if (bestScoreText != null)
         {
-            bestScoreText.text = "Record: " + PlayerPrefs.GetInt(BestScoreKey, 0);
+            bestScoreText.gameObject.SetActive(showRecords);
+            int difficulty = difficultyDropdown != null ? difficultyDropdown.value : RunSettings.Difficulty;
+            bestScoreText.text = "Récord: " + RunSettings.GetBestScore(SelectedMode, difficulty);
         }
     }
 
@@ -854,9 +745,7 @@ public class MainMenu : MonoBehaviour
     {
         if (modePreviewText != null)
         {
-            int selectedMode = modeDropdown != null ? modeDropdown.value : PlayerPrefs.GetInt(GameModeKey, 0);
-            selectedMode = Mathf.Clamp(selectedMode, 0, GameModeNames.Count - 1);
-            modePreviewText.text = pursuitEnabled ? "Modo: Persecucion" : "Modo: " + GameModeNames[selectedMode];
+            modePreviewText.text = "Modo: " + RunSettings.ModeNames[(int)SelectedMode];
         }
     }
 
@@ -885,6 +774,11 @@ public class MainMenu : MonoBehaviour
     private void OnModeDropdownValueChanged(int value)
     {
         OnModeChanged();
+    }
+
+    private void OnDifficultyChanged(int value)
+    {
+        UpdateBestScoreText();
     }
 
     private void OnVolumeSliderValueChanged(float value)

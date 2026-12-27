@@ -44,7 +44,8 @@ internal static class RunSettings
     public static bool TouchAvailable => Application.isMobilePlatform || Input.touchSupported;
     public static bool UseMobileLayout => Application.isMobilePlatform ||
         (Application.platform == RuntimePlatform.WebGLPlayer && Input.touchSupported);
-    public static bool GyroscopeAvailable => SystemInfo.supportsGyroscope;
+    public static bool GyroscopeAvailable => UnityEngine.InputSystem.GravitySensor.current != null ||
+        UnityEngine.InputSystem.Accelerometer.current != null;
 
     public static FlightControl Control
     {

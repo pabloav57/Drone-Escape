@@ -6,6 +6,7 @@ public class SpaceSoundController : MonoBehaviour
     private AudioSource audioSource;
     private float targetVolume;
     private float targetPitch = 1f;
+    private bool pausedWithGame;
 
     public AudioClip spaceSound;
     public float activeVolume = 0.55f;
@@ -29,8 +30,26 @@ public class SpaceSoundController : MonoBehaviour
             return;
         }
 
-        audioSource.volume = Mathf.Lerp(audioSource.volume, targetVolume, responseSpeed * Time.unscaledDeltaTime);
-        audioSource.pitch = Mathf.Lerp(audioSource.pitch, targetPitch, responseSpeed * Time.unscaledDeltaTime);
+        // Con el juego parado (pausa o Game Over) el sonido se pausa: en bucle seguiría sonando.
+        if (Time.timeScale == 0f)
+        {
+            if (audioSource.isPlaying)
+            {
+                audioSource.Pause();
+                pausedWithGame = true;
+            }
+
+            return;
+        }
+
+        if (pausedWithGame)
+        {
+            audioSource.UnPause();
+            pausedWithGame = false;
+        }
+
+        audioSource.volume = Mathf.Lerp(audioSource.volume, targetVolume, responseSpeed * Time.deltaTime);
+        audioSource.pitch = Mathf.Lerp(audioSource.pitch, targetPitch, responseSpeed * Time.deltaTime);
 
         if (audioSource.isPlaying && audioSource.volume < 0.02f && Mathf.Approximately(targetVolume, 0f))
         {
@@ -40,7 +59,7 @@ public class SpaceSoundController : MonoBehaviour
 
     public void PlaySound(AudioClip clip)
     {
-        if (clip == null || audioSource == null)
+        if (clip == null || audioSource == null || Time.timeScale == 0f)
         {
             return;
         }

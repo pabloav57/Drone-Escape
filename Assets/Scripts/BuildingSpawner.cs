@@ -5,9 +5,14 @@ public class BuildingSpawner : MonoBehaviour
 {
     public GameObject buildingPrefab;
     public Transform drone;
-    public float spawnInterval = 3f;
-    public float minSpawnInterval = 1f;
-    public float spawnDistance = 100f;
+    [Tooltip("Distancia por delante del dron hasta la que se construye la ciudad. La niebla oculta lo que aparece tan lejos.")]
+    public float visibleDistance = 260f;
+    [Tooltip("Distancia por delante del dron a la que empiezan los primeros edificios.")]
+    public float firstBuildingDistance = 20f;
+    [Tooltip("Hueco medio entre dos edificios del mismo lado al empezar la partida.")]
+    public float startGap = 20f;
+    [Tooltip("Hueco medio al alcanzar la dificultad máxima.")]
+    public float minGap = 8f;
     public float buildingSpeed = 5f;
     public float maxBuildingSpeed = 12f;
     public float minHeight = 10f;
@@ -19,7 +24,6 @@ public class BuildingSpawner : MonoBehaviour
     public float safeLaneMargin = 8f;
     public float difficultyRampDuration = 120f;
     public int poolSize = 10;
-    public int buildingsInRow = 20;
     public bool stylizeBuildings = true;
     public Color[] buildingPalette =
     {
@@ -31,15 +35,17 @@ public class BuildingSpawner : MonoBehaviour
     public Color windowColor = new Color(0.82f, 0.92f, 1f, 1f);
     public Color warmWindowColor = new Color(1f, 0.78f, 0.45f, 1f);
 
-    private float timeSinceLastSpawn;
     private float elapsedTime;
     private readonly Queue<GameObject> buildingPool = new Queue<GameObject>();
     private readonly List<GameObject> activeBuildings = new List<GameObject>();
-    private float currentSpawnInterval;
+    private float currentGap;
+    private float gapMultiplier = 1f;
+    private readonly Transform[] lastBuilding = new Transform[2]; // Izquierda y derecha
     private float currentBuildingSpeed;
     private float difficultyMultiplier = 1f;
     private FlightMode selectedGameMode;
     private Material[] buildingMaterials;
+    private MaterialPropertyBlock facadeProperties;
 
     void Start()
     {
@@ -52,10 +58,11 @@ public class BuildingSpawner : MonoBehaviour
 
         SetDifficulty(RunSettings.Difficulty);
         ApplyGameModeTuning();
-        currentSpawnInterval = spawnInterval;
+        currentGap = startGap * gapMultiplier;
         currentBuildingSpeed = buildingSpeed;
         CreateBuildingMaterials();
         InitializeBuildingPool();
+        FillCity();
     }
 
     void Update()
@@ -67,17 +74,11 @@ public class BuildingSpawner : MonoBehaviour
 
         elapsedTime += Time.deltaTime;
         float progress = Mathf.Clamp01(elapsedTime / difficultyRampDuration);
-        currentSpawnInterval = Mathf.Lerp(spawnInterval, minSpawnInterval, progress);
+        currentGap = Mathf.Lerp(startGap, minGap, progress) * gapMultiplier;
         currentBuildingSpeed = Mathf.Lerp(buildingSpeed, maxBuildingSpeed, progress);
 
-        timeSinceLastSpawn += Time.deltaTime;
-        if (timeSinceLastSpawn >= currentSpawnInterval)
-        {
-            SpawnRowOfBuildings();
-            timeSinceLastSpawn = 0f;
-        }
-
         MoveBuildings();
+        FillCity();
     }
 
     void SetDifficulty(int difficultyIndex)
@@ -98,8 +99,7 @@ public class BuildingSpawner : MonoBehaviour
                 break;
         }
 
-        spawnInterval /= difficultyMultiplier;
-        minSpawnInterval = Mathf.Max(0.8f, minSpawnInterval / difficultyMultiplier);
+        gapMultiplier = 1f / difficultyMultiplier;
         buildingSpeed *= difficultyMultiplier;
         maxBuildingSpeed *= difficultyMultiplier;
         centralSafeWidth = Mathf.Max(24f, centralSafeWidth / difficultyMultiplier);
@@ -110,22 +110,19 @@ public class BuildingSpawner : MonoBehaviour
         switch (selectedGameMode)
         {
             case FlightMode.Zen:
-                spawnInterval *= 1.35f;
-                minSpawnInterval *= 1.4f;
+                gapMultiplier *= 1.35f;
                 buildingSpeed *= 0.8f;
                 maxBuildingSpeed *= 0.85f;
                 centralSafeWidth *= 1.35f;
                 break;
             case FlightMode.Rush:
-                spawnInterval *= 0.85f;
-                minSpawnInterval *= 0.85f;
+                gapMultiplier *= 0.85f;
                 buildingSpeed *= 1.15f;
                 maxBuildingSpeed *= 1.2f;
                 centralSafeWidth = Mathf.Max(22f, centralSafeWidth * 0.9f);
                 break;
             case FlightMode.Pursuit:
-                spawnInterval *= 1.1f;
-                minSpawnInterval *= 1.05f;
+                gapMultiplier *= 1.1f;
                 buildingSpeed *= 1.05f;
                 maxBuildingSpeed *= 1.1f;
                 centralSafeWidth = Mathf.Max(26f, centralSafeWidth * 1.15f);
@@ -143,18 +140,43 @@ public class BuildingSpawner : MonoBehaviour
         }
     }
 
-    void SpawnRowOfBuildings()
+    // Añade edificios de uno en uno, detrás del último de cada lado, así que nunca se solapan.
+    void FillCity()
     {
-        for (int i = 0; i < buildingsInRow; i++)
+        if (drone == null || buildingPrefab == null)
         {
-            GameObject building = buildingPool.Count > 0 ? buildingPool.Dequeue() : Instantiate(buildingPrefab);
-            building.SetActive(true);
-
-            float width = Random.Range(minWidth, maxWidth);
-            float xPosition = GetSpawnX(width);
-            float zPosition = drone.position.z + spawnDistance + (i * maxWidth);
-            SpawnSingleBuilding(building, xPosition, zPosition, width);
+            return;
         }
+
+        for (int side = 0; side < lastBuilding.Length; side++)
+        {
+            while (true)
+            {
+                Transform last = lastBuilding[side];
+                float previousEdge = last != null
+                    ? last.position.z + (last.localScale.z * 0.5f)
+                    : drone.position.z + firstBuildingDistance;
+
+                if (previousEdge >= drone.position.z + visibleDistance)
+                {
+                    break;
+                }
+
+                SpawnBuildingAfter(side, previousEdge);
+            }
+        }
+    }
+
+    void SpawnBuildingAfter(int side, float previousEdge)
+    {
+        GameObject building = buildingPool.Count > 0 ? buildingPool.Dequeue() : Instantiate(buildingPrefab);
+        building.SetActive(true);
+
+        float width = Random.Range(minWidth, maxWidth);
+        float gap = Mathf.Max(0f, currentGap) * Random.Range(0.6f, 1.4f);
+        float zPosition = previousEdge + gap + (width * 0.5f);
+        SpawnSingleBuilding(building, GetSpawnX(width, side), zPosition, width);
+        lastBuilding[side] = building.transform;
     }
 
     void SpawnSingleBuilding(GameObject building, float xPosition, float zPosition, float width)
@@ -202,18 +224,14 @@ public class BuildingSpawner : MonoBehaviour
         buildingPool.Enqueue(building);
     }
 
-    float GetSpawnX(float buildingWidth)
+    float GetSpawnX(float buildingWidth, int side)
     {
         float halfWidth = areaWidth * 0.5f;
         float halfSafeWidth = (centralSafeWidth * 0.5f) + (buildingWidth * 0.5f) + safeLaneMargin;
         halfSafeWidth = Mathf.Min(halfSafeWidth, halfWidth - 1f);
 
-        if (Random.value > 0.5f)
-        {
-            return Random.Range(-halfWidth, -halfSafeWidth);
-        }
-
-        return Random.Range(halfSafeWidth, halfWidth);
+        float distanceFromCenter = Random.Range(halfSafeWidth, halfWidth);
+        return side == 0 ? -distanceFromCenter : distanceFromCenter;
     }
 
     private void CreateBuildingMaterials()
@@ -258,8 +276,14 @@ public class BuildingSpawner : MonoBehaviour
         if (buildingMaterials != null && buildingMaterials.Length > 0)
         {
             int materialIndex = Mathf.Abs(Mathf.RoundToInt((building.transform.position.x * 3f) + (building.transform.position.z * 0.1f))) % buildingMaterials.Length;
-            renderer.material = buildingMaterials[materialIndex];
-            renderer.material.mainTextureScale = new Vector2(Mathf.Max(1f, width * 0.12f), Mathf.Max(1f, height * 0.18f));
+            renderer.sharedMaterial = buildingMaterials[materialIndex];
+
+            // La escala de la textura va por edificio sin clonar el material (renderer.material crea una copia cada vez).
+            Vector4 textureScale = new Vector4(Mathf.Max(1f, width * 0.12f), Mathf.Max(1f, height * 0.18f), 0f, 0f);
+            facadeProperties ??= new MaterialPropertyBlock();
+            facadeProperties.SetVector("_BaseMap_ST", textureScale); // URP
+            facadeProperties.SetVector("_MainTex_ST", textureScale); // Shader Standard
+            renderer.SetPropertyBlock(facadeProperties);
         }
     }
 

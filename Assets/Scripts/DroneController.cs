@@ -5,8 +5,6 @@ using UnityEngine;
 public class DroneController : MonoBehaviour
 {
     private const string SkinKey = "SelectedSkin";
-    private const float TiltDeadZone = 3f;
-    private const float FullTilt = 24f;
 
     public float lateralSpeed = 5f;
     public float verticalSpeed = 5f;
@@ -22,14 +20,20 @@ public class DroneController : MonoBehaviour
     public float instabilityRecoverySpeed = 2.4f;
     public float maxInstability = 0.85f;
 
+    [Header("Control por inclinación (móvil)")]
+    [Tooltip("Grados de inclinación con los que el dron alcanza la velocidad máxima. Menos grados, más sensible.")]
+    public float fullTiltAngle = 20f;
+    [Tooltip("Grados alrededor de la postura inicial que se ignoran, para que el dron se quede quieto.")]
+    public float tiltDeadZone = 3f;
+    public bool invertTiltVertical = false;
+
     private bool isColliding;
     private Rigidbody rb;
     private FlightControl flightControl;
     private Vector2 pilotInput;
     private int flightFingerId = -1;
     private Vector2 touchOrigin;
-    private Quaternion neutralAttitude;
-    private float neutralSidewaysTilt;
+    private Vector3 neutralGravity;
     private ScreenOrientation calibratedOrientation;
     private bool gyroCalibrated;
     private Vector3 smoothedVelocity;
@@ -67,8 +71,7 @@ public class DroneController : MonoBehaviour
 
         if (flightControl == FlightControl.Gyroscope)
         {
-            Input.compensateSensors = true;
-            Input.gyro.enabled = true;
+            EnableTiltSensor();
         }
     }
 
@@ -97,7 +100,7 @@ public class DroneController : MonoBehaviour
         if (isColliding || (gameController != null && !gameController.IsPlaying))
         {
             flightFingerId = -1;
-            pilotInput = Vector2.zero;
+            RecenterGyroscope();
             movementSoundController?.StopMovementSounds();
             spaceSoundController?.StopSpaceSound();
             return;
@@ -109,7 +112,7 @@ public class DroneController : MonoBehaviour
                 pilotInput = ReadTouchInput();
                 break;
             case FlightControl.Gyroscope:
-                pilotInput = ReadGyroscopeInput();
+                pilotInput = ReadTiltInput();
                 break;
             default:
                 pilotInput = ReadKeyboardInput();
@@ -209,35 +212,75 @@ public class DroneController : MonoBehaviour
         return new Vector2(Input.GetAxis("Horizontal"), Input.GetAxis("Vertical"));
     }
 
-    private Vector2 ReadGyroscopeInput()
+    private void EnableTiltSensor()
     {
-        Quaternion deviceAttitude = Input.gyro.attitude;
-        Vector3 gravity = Input.gyro.gravity;
-        if (Quaternion.Dot(deviceAttitude, deviceAttitude) < 0.5f || gravity.sqrMagnitude < 0.01f)
+        if (UnityEngine.InputSystem.GravitySensor.current != null)
+        {
+            UnityEngine.InputSystem.InputSystem.EnableDevice(UnityEngine.InputSystem.GravitySensor.current);
+        }
+        else if (UnityEngine.InputSystem.Accelerometer.current != null)
+        {
+            UnityEngine.InputSystem.InputSystem.EnableDevice(UnityEngine.InputSystem.Accelerometer.current);
+        }
+    }
+
+    // El Input System entrega la gravedad ya orientada según la pantalla (vale para los dos modos horizontales).
+    private Vector3 ReadGravity()
+    {
+        if (UnityEngine.InputSystem.GravitySensor.current != null)
+        {
+            return UnityEngine.InputSystem.GravitySensor.current.gravity.ReadValue();
+        }
+
+        if (UnityEngine.InputSystem.Accelerometer.current != null)
+        {
+            return UnityEngine.InputSystem.Accelerometer.current.acceleration.ReadValue();
+        }
+
+        return Vector3.zero;
+    }
+
+    private Vector2 ReadTiltInput()
+    {
+        Vector3 gravity = ReadGravity();
+        if (gravity.sqrMagnitude < 0.25f) // El sensor todavía no ha dado datos.
         {
             return Vector2.zero;
         }
 
-        // The device attitude uses right-handed coordinates.
-        Quaternion attitude = new Quaternion(deviceAttitude.x, deviceAttitude.y, -deviceAttitude.z, -deviceAttitude.w);
-        float sidewaysTilt = Mathf.Asin(Mathf.Clamp(gravity.normalized.x, -1f, 1f)) * Mathf.Rad2Deg;
         if (!gyroCalibrated || calibratedOrientation != Screen.orientation)
         {
-            neutralAttitude = attitude;
-            neutralSidewaysTilt = sidewaysTilt;
+            neutralGravity = gravity;
             calibratedOrientation = Screen.orientation;
             gyroCalibrated = true;
         }
 
-        Quaternion tilt = Quaternion.Inverse(neutralAttitude) * attitude;
-        Vector3 screenNormal = tilt * Vector3.forward;
-        float verticalTilt = Mathf.Atan2(screenNormal.y, screenNormal.z) * Mathf.Rad2Deg;
-        return new Vector2(ScaleTilt(sidewaysTilt - neutralSidewaysTilt), ScaleTilt(verticalTilt));
+        Vector2 input = TiltToInput(gravity.normalized, neutralGravity.normalized, fullTiltAngle, tiltDeadZone);
+        if (invertTiltVertical)
+        {
+            input.y = -input.y;
+        }
+
+        return input;
     }
 
-    private static float ScaleTilt(float degrees)
+    // Inclinar a los lados mueve en horizontal; alejar o acercar el borde superior sube o baja.
+    private static Vector2 TiltToInput(Vector3 gravity, Vector3 neutral, float fullAngle, float deadZone)
     {
-        return Mathf.Sign(degrees) * Mathf.InverseLerp(TiltDeadZone, FullTilt, Mathf.Abs(degrees));
+        float roll = Mathf.Asin(Mathf.Clamp(gravity.x, -1f, 1f)) * Mathf.Rad2Deg;
+        float neutralRoll = Mathf.Asin(Mathf.Clamp(neutral.x, -1f, 1f)) * Mathf.Rad2Deg;
+        float pitch = Mathf.Atan2(-gravity.y, -gravity.z) * Mathf.Rad2Deg;
+        float neutralPitch = Mathf.Atan2(-neutral.y, -neutral.z) * Mathf.Rad2Deg;
+
+        return new Vector2(
+            TiltAxis(roll - neutralRoll, fullAngle, deadZone),
+            TiltAxis(Mathf.DeltaAngle(pitch, neutralPitch), fullAngle, deadZone));
+    }
+
+    private static float TiltAxis(float angle, float fullAngle, float deadZone)
+    {
+        float amount = Mathf.InverseLerp(deadZone, Mathf.Max(deadZone + 1f, fullAngle), Mathf.Abs(angle));
+        return Mathf.Sign(angle) * amount;
     }
 
     private Vector2 ReadTouchInput()

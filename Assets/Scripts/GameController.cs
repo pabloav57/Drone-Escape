@@ -24,6 +24,8 @@ public class GameController : MonoBehaviour
     public Button exitButton;
     public Button resumeButton;
     public Button mainMenuButton;
+    public Slider volumeSlider;
+    public Toggle muteToggle;
     public GameObject gameOverMenu;
     public Transform drone;
     public Image transitionOverlay;
@@ -52,6 +54,7 @@ public class GameController : MonoBehaviour
     private float pursuitRemainingTime;
     private CanvasGroup gameOverCanvasGroup;
     private Image gameOverCard;
+    private GameObject audioControls;
     private Image hudLeftPanel;
     private Image hudRightPanel;
     private Image impactFlashImage;
@@ -220,6 +223,8 @@ public class GameController : MonoBehaviour
         if (gameOverMenu != null)
             gameOverMenu.SetActive(true);
 
+        SetAudioControlsVisible(false);
+
         if (gameOverText != null)
         {
             gameOverText.gameObject.SetActive(true);
@@ -256,6 +261,8 @@ public class GameController : MonoBehaviour
 
         if (gameOverMenu != null)
             gameOverMenu.SetActive(true);
+
+        SetAudioControlsVisible(true);
 
         if (gameOverText != null)
         {
@@ -993,6 +1000,93 @@ public class GameController : MonoBehaviour
         scorePopupRoutine = null;
     }
 
+    // Volumen y silencio bajo los botones de pausa. Los controles asignados en el Inspector tienen prioridad.
+    private void CreateAudioControls()
+    {
+        audioControls = new GameObject("PauseAudioControls", typeof(RectTransform));
+        audioControls.transform.SetParent(gameOverMenu.transform, false);
+        PlaceInMenu((RectTransform)audioControls.transform, new Vector2(0f, -202f), new Vector2(580f, 32f));
+
+        Color accentColor = new Color(0.38f, 0.84f, 0.58f, 1f);
+
+        if (volumeSlider == null)
+        {
+            CreateAudioLabel(audioControls.transform, "VOLUMEN", new Vector2(-170f, 0f), 110f);
+
+            GameObject sliderObject = DefaultControls.CreateSlider(new DefaultControls.Resources());
+            sliderObject.transform.SetParent(audioControls.transform, false);
+            volumeSlider = sliderObject.GetComponent<Slider>();
+            PlaceInMenu((RectTransform)sliderObject.transform, new Vector2(0f, 0f), new Vector2(210f, 22f));
+
+            Image background = sliderObject.transform.Find("Background").GetComponent<Image>();
+            background.color = new Color(0.16f, 0.22f, 0.32f, 1f);
+            volumeSlider.fillRect.GetComponent<Image>().color = accentColor;
+        }
+
+        if (muteToggle == null)
+        {
+            GameObject toggleObject = DefaultControls.CreateToggle(new DefaultControls.Resources());
+            toggleObject.transform.SetParent(audioControls.transform, false);
+            muteToggle = toggleObject.GetComponent<Toggle>();
+            PlaceInMenu((RectTransform)toggleObject.transform, new Vector2(195f, 0f), new Vector2(120f, 20f));
+            muteToggle.graphic.color = accentColor;
+
+            toggleObject.transform.Find("Label").gameObject.SetActive(false);
+            TextMeshProUGUI label = CreateAudioLabel(toggleObject.transform, "Silenciar", new Vector2(14f, 0f), 90f);
+            label.raycastTarget = true;
+        }
+
+        // Sin navegación por teclado, para que las flechas no cambien el volumen sin querer.
+        Navigation noNavigation = new Navigation { mode = Navigation.Mode.None };
+        volumeSlider.navigation = noNavigation;
+        muteToggle.navigation = noNavigation;
+
+        volumeSlider.minValue = 0f;
+        volumeSlider.maxValue = 1f;
+        volumeSlider.onValueChanged.AddListener(GameAudioSettings.SetMasterVolume);
+        muteToggle.onValueChanged.AddListener(GameAudioSettings.SetMuted);
+    }
+
+    private TextMeshProUGUI CreateAudioLabel(Transform parent, string content, Vector2 position, float width)
+    {
+        GameObject labelObject = new GameObject("Label " + content, typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
+        labelObject.transform.SetParent(parent, false);
+        TextMeshProUGUI label = labelObject.GetComponent<TextMeshProUGUI>();
+        label.text = content;
+        label.fontSize = 18f;
+        label.fontStyle = FontStyles.Bold;
+        label.alignment = TextAlignmentOptions.Left;
+        label.color = new Color(0.72f, 0.79f, 0.9f, 1f);
+        label.raycastTarget = false;
+        PlaceInMenu(label.rectTransform, position, new Vector2(width, 28f));
+        return label;
+    }
+
+    private void PlaceInMenu(RectTransform rect, Vector2 position, Vector2 size)
+    {
+        rect.anchorMin = new Vector2(0.5f, 0.5f);
+        rect.anchorMax = new Vector2(0.5f, 0.5f);
+        rect.pivot = new Vector2(0.5f, 0.5f);
+        rect.anchoredPosition = position;
+        rect.sizeDelta = size;
+    }
+
+    private void SetAudioControlsVisible(bool visible)
+    {
+        if (audioControls == null)
+        {
+            return;
+        }
+
+        if (visible)
+        {
+            volumeSlider.SetValueWithoutNotify(GameAudioSettings.GetMasterVolume());
+            muteToggle.SetIsOnWithoutNotify(GameAudioSettings.GetMuted());
+        }
+
+        audioControls.SetActive(visible);
+    }
+
     private void RegisterButtonCallbacks()
     {
         if (restartButton != null)
@@ -1065,6 +1159,7 @@ public class GameController : MonoBehaviour
         EnsureMainMenuButton();
         ConfigureMenuText();
         ConfigureMenuButtons();
+        CreateAudioControls();
     }
 
     private void CreateOrUpdateGameOverCard()

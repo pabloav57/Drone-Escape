@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 internal enum FlightMode
 {
@@ -41,11 +42,11 @@ internal static class RunSettings
         ? FlightMode.Pursuit
         : (FlightMode)Mathf.Clamp(PlayerPrefs.GetInt(ModeKey, 0), 0, ModeNames.Length - 1);
 
-    public static bool TouchAvailable => Application.isMobilePlatform || Input.touchSupported;
+    public static bool TouchAvailable => Application.isMobilePlatform || Touchscreen.current != null;
     public static bool UseMobileLayout => Application.isMobilePlatform ||
-        (Application.platform == RuntimePlatform.WebGLPlayer && Input.touchSupported);
-    public static bool GyroscopeAvailable => UnityEngine.InputSystem.GravitySensor.current != null ||
-        UnityEngine.InputSystem.Accelerometer.current != null;
+        (Application.platform == RuntimePlatform.WebGLPlayer && Touchscreen.current != null);
+    public static bool GyroscopeAvailable => GravitySensor.current != null ||
+        Accelerometer.current != null;
 
     public static FlightControl Control
     {

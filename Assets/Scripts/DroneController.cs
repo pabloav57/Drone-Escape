@@ -1,5 +1,8 @@
 using System.Collections;
 using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.EnhancedTouch;
+using Touch = UnityEngine.InputSystem.EnhancedTouch.Touch;
 
 [RequireComponent(typeof(Rigidbody))]
 public class DroneController : MonoBehaviour
@@ -31,8 +34,8 @@ public class DroneController : MonoBehaviour
     private Rigidbody rb;
     private FlightControl flightControl;
     private Vector2 pilotInput;
-    private int flightFingerId = -1;
-    private Vector2 touchOrigin;
+    private int flightTouchId = -1;
+    private InputAction moveAction;
     private Vector3 neutralGravity;
     private ScreenOrientation calibratedOrientation;
     private bool gyroCalibrated;
@@ -69,9 +72,25 @@ public class DroneController : MonoBehaviour
         flightControl = RunSettings.Control;
         skinController.ApplySkin(PlayerPrefs.GetInt(SkinKey, 0));
 
-        if (flightControl == FlightControl.Gyroscope)
+        switch (flightControl)
         {
-            EnableTiltSensor();
+            case FlightControl.Touch:
+                EnhancedTouchSupport.Enable();
+                break;
+            case FlightControl.Gyroscope:
+                EnableTiltSensor();
+                break;
+            default:
+                moveAction = InputSystem.actions.FindAction("Player/Move", throwIfNotFound: true);
+                break;
+        }
+    }
+
+    void OnDestroy()
+    {
+        if (flightControl == FlightControl.Touch)
+        {
+            EnhancedTouchSupport.Disable();
         }
     }
 
@@ -99,7 +118,7 @@ public class DroneController : MonoBehaviour
     {
         if (isColliding || (gameController != null && !gameController.IsPlaying))
         {
-            flightFingerId = -1;
+            flightTouchId = -1;
             RecenterGyroscope();
             movementSoundController?.StopMovementSounds();
             spaceSoundController?.StopSpaceSound();
@@ -115,7 +134,11 @@ public class DroneController : MonoBehaviour
                 pilotInput = ReadTiltInput();
                 break;
             default:
-                pilotInput = ReadKeyboardInput();
+                Vector2 target = moveAction.ReadValue<Vector2>();
+                // Mantener la respuesta progresiva de los ejes de teclado.
+                pilotInput = moveAction.activeControl?.device is Keyboard
+                    ? Vector2.MoveTowards(pilotInput, target, 3f * Time.deltaTime)
+                    : target;
                 break;
         }
 
@@ -207,34 +230,29 @@ public class DroneController : MonoBehaviour
         return false;
     }
 
-    private Vector2 ReadKeyboardInput()
-    {
-        return new Vector2(Input.GetAxis("Horizontal"), Input.GetAxis("Vertical"));
-    }
-
     private void EnableTiltSensor()
     {
-        if (UnityEngine.InputSystem.GravitySensor.current != null)
+        if (GravitySensor.current != null)
         {
-            UnityEngine.InputSystem.InputSystem.EnableDevice(UnityEngine.InputSystem.GravitySensor.current);
+            InputSystem.EnableDevice(GravitySensor.current);
         }
-        else if (UnityEngine.InputSystem.Accelerometer.current != null)
+        else if (Accelerometer.current != null)
         {
-            UnityEngine.InputSystem.InputSystem.EnableDevice(UnityEngine.InputSystem.Accelerometer.current);
+            InputSystem.EnableDevice(Accelerometer.current);
         }
     }
 
     // El Input System entrega la gravedad ya orientada según la pantalla (vale para los dos modos horizontales).
     private Vector3 ReadGravity()
     {
-        if (UnityEngine.InputSystem.GravitySensor.current != null)
+        if (GravitySensor.current != null)
         {
-            return UnityEngine.InputSystem.GravitySensor.current.gravity.ReadValue();
+            return GravitySensor.current.gravity.ReadValue();
         }
 
-        if (UnityEngine.InputSystem.Accelerometer.current != null)
+        if (Accelerometer.current != null)
         {
-            return UnityEngine.InputSystem.Accelerometer.current.acceleration.ReadValue();
+            return Accelerometer.current.acceleration.ReadValue();
         }
 
         return Vector3.zero;
@@ -285,24 +303,22 @@ public class DroneController : MonoBehaviour
 
     private Vector2 ReadTouchInput()
     {
-        for (int i = 0; i < Input.touchCount; i++)
+        foreach (Touch touch in Touch.activeTouches)
         {
-            Touch touch = Input.GetTouch(i);
-            if (flightFingerId == -1 && touch.phase == TouchPhase.Began &&
-                (gameController == null || !gameController.IsFlightButtonUnder(touch.position)))
+            if (flightTouchId == -1 && touch.began &&
+                (gameController == null || !gameController.IsFlightButtonUnder(touch.startScreenPosition)))
             {
-                flightFingerId = touch.fingerId;
-                touchOrigin = touch.position;
+                flightTouchId = touch.touchId;
             }
 
-            if (touch.fingerId == flightFingerId && touch.phase != TouchPhase.Ended && touch.phase != TouchPhase.Canceled)
+            if (touch.touchId == flightTouchId && touch.isInProgress)
             {
                 float radius = Mathf.Max(1f, Mathf.Min(Screen.width, Screen.height) * 0.15f);
-                return Vector2.ClampMagnitude((touch.position - touchOrigin) / radius, 1f);
+                return Vector2.ClampMagnitude((touch.screenPosition - touch.startScreenPosition) / radius, 1f);
             }
         }
 
-        flightFingerId = -1;
+        flightTouchId = -1;
         return Vector2.zero;
     }
 
@@ -328,7 +344,7 @@ public class DroneController : MonoBehaviour
     private void HandleMovementSounds(float horizontalInput, float verticalInput)
     {
         float movementIntensity = Mathf.Clamp01(new Vector2(horizontalInput, verticalInput).magnitude);
-        bool boostActive = Input.GetKey(KeyCode.Space);
+        bool boostActive = Keyboard.current?.spaceKey.isPressed == true;
 
         if (horizontalInput < -0.1f)
         {

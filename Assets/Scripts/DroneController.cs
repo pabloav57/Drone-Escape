@@ -110,6 +110,8 @@ public class DroneController : MonoBehaviour
 
         if (gameController != null && !gameController.IsPlaying)
         {
+            rb.linearVelocity = Vector3.zero;
+            rb.angularVelocity = Vector3.zero;
             return;
         }
 
@@ -341,14 +343,17 @@ public class DroneController : MonoBehaviour
         nextPosition.x = Mathf.Clamp(nextPosition.x, -horizontalLimit, horizontalLimit);
         nextPosition.y = Mathf.Clamp(nextPosition.y, minHeight, maxHeight);
 
-        rb.MovePosition(nextPosition);
+        // Se mueve por velocidad: con MovePosition un Rigidbody no cinemático no se interpola y el dron tiembla.
+        rb.linearVelocity = (nextPosition - rb.position) / Time.fixedDeltaTime;
     }
 
     private void RotateDrone(float horizontalInput)
     {
         float targetTilt = -horizontalInput * tiltAngle;
         Quaternion targetRotation = Quaternion.Euler(0f, 0f, targetTilt);
-        rb.MoveRotation(Quaternion.Slerp(rb.rotation, targetRotation, tiltSmoothness * Time.fixedDeltaTime));
+        Quaternion nextRotation = Quaternion.Slerp(rb.rotation, targetRotation, tiltSmoothness * Time.fixedDeltaTime);
+        float rollStep = Mathf.DeltaAngle(rb.rotation.eulerAngles.z, nextRotation.eulerAngles.z);
+        rb.angularVelocity = new Vector3(0f, 0f, rollStep * Mathf.Deg2Rad / Time.fixedDeltaTime);
     }
 
     private void HandleMovementSounds(float horizontalInput, float verticalInput)
@@ -384,6 +389,7 @@ public class DroneController : MonoBehaviour
     {
         smoothedVelocity = Vector3.Lerp(smoothedVelocity, Vector3.zero, Time.fixedDeltaTime * 4f);
         rb.linearVelocity = Vector3.zero;
+        rb.angularVelocity = Vector3.zero;
         movementSoundController?.StopMovementSounds();
         spaceSoundController?.StopSpaceSound();
     }

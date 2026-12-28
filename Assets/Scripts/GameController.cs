@@ -66,6 +66,10 @@ public class GameController : MonoBehaviour
     private TextMeshProUGUI objectivePopupText;
     [SerializeField] private TextMeshProUGUI turboText;
     [SerializeField] private GameObject turboPanel;
+    [Header("Botones táctiles (Pausa y Recentrar)")]
+    [SerializeField] private float flightButtonHeight = 84f;
+    [SerializeField] private float flightButtonSpacing = 12f;
+    [SerializeField] private float flightButtonFontSize = 26f;
     private DroneController pilot;
     private TextMeshProUGUI flightInstructionText;
     private Button pauseButton;
@@ -690,13 +694,14 @@ public class GameController : MonoBehaviour
         text.rectTransform.sizeDelta = Vector2.zero;
 
         StyleMenuButton(button, label, new Color(0.08f, 0.13f, 0.2f, 0.92f));
-        text.fontSize = 30f;
+        text.fontSize = flightButtonFontSize;
         RectTransform rect = (RectTransform)button.transform;
-        rect.pivot = Vector2.one;
-        rect.sizeDelta = new Vector2(180f, 104f);
+        rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.one;
         return button;
     }
 
+    // Se colocan bajo el panel del tiempo, con su mismo ancho y dentro de la zona segura.
+    // Se recalcula en cada fotograma por si cambia el tamaño de la pantalla o se gira el móvil.
     private void UpdateFlightButtons()
     {
         if (pauseButton == null)
@@ -704,13 +709,27 @@ public class GameController : MonoBehaviour
             return;
         }
 
+        Canvas canvas = pauseButton.GetComponentInParent<Canvas>();
+        RectTransform timePanel = canvas.transform.Find("HudRightPanel") as RectTransform;
+        if (timePanel == null)
+        {
+            timePanel = timerText.rectTransform;
+        }
+
+        float scale = canvas.scaleFactor;
         Rect area = Screen.safeArea;
-        Vector2 topRight = new Vector2(area.xMax / Screen.width, area.yMax / Screen.height);
-        PositionFlightButton(pauseButton, topRight, new Vector2(-16f, -100f));
-        PositionFlightButton(recenterButton, topRight, new Vector2(-16f, -214f));
+
+        float sideMargin = -timePanel.anchoredPosition.x;
+        float right = (Screen.width - area.xMax) / scale + sideMargin;
+        float panelBottom = timePanel.rect.height - timePanel.anchoredPosition.y;
+        float top = Mathf.Max(panelBottom, (Screen.height - area.yMax) / scale) + flightButtonSpacing;
+        Vector2 size = new Vector2(timePanel.rect.width, flightButtonHeight);
+
+        PositionFlightButton(pauseButton, new Vector2(-right, -top), size);
+        PositionFlightButton(recenterButton, new Vector2(-right, -(top + flightButtonHeight + flightButtonSpacing)), size);
     }
 
-    private void PositionFlightButton(Button button, Vector2 anchor, Vector2 offset)
+    private void PositionFlightButton(Button button, Vector2 position, Vector2 size)
     {
         if (button == null)
         {
@@ -719,8 +738,8 @@ public class GameController : MonoBehaviour
 
         button.gameObject.SetActive(IsPlaying);
         RectTransform rect = (RectTransform)button.transform;
-        rect.anchorMin = rect.anchorMax = anchor;
-        rect.anchoredPosition = offset;
+        rect.anchoredPosition = position;
+        rect.sizeDelta = size;
     }
 
     public bool IsFlightButtonUnder(Vector2 position)

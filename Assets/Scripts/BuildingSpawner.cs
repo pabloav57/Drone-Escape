@@ -7,6 +7,8 @@ public class BuildingSpawner : MonoBehaviour
     public Transform drone;
     [Tooltip("Distancia por delante del dron hasta la que se construye la ciudad. La niebla oculta lo que aparece tan lejos.")]
     public float visibleDistance = 260f;
+    [Tooltip("Cuánto debe quedar por detrás del dron un edificio, y también su sombra, para retirarlo. La cámara va a unas 7 unidades.")]
+    public float removeBehindDistance = 10f;
     [Tooltip("Distancia por delante del dron a la que empiezan los primeros edificios.")]
     public float firstBuildingDistance = 20f;
     [Tooltip("Hueco medio entre dos edificios del mismo lado al empezar la partida.")]
@@ -205,17 +207,36 @@ public class BuildingSpawner : MonoBehaviour
 
     void MoveBuildings()
     {
+        float shadowPerMeter = GetForwardShadowPerMeter();
+
         for (int i = activeBuildings.Count - 1; i >= 0; i--)
         {
             GameObject building = activeBuildings[i];
             building.transform.Translate(Vector3.back * currentBuildingSpeed * Time.deltaTime, Space.World);
 
-            if (building.transform.position.z < drone.position.z - 20f)
+            // La luz proyecta la sombra hacia delante: no se retira mientras pueda seguir en pantalla.
+            Vector3 scale = building.transform.localScale;
+            float farEdge = building.transform.position.z + (scale.z * 0.5f) + (scale.y * shadowPerMeter);
+
+            if (farEdge < drone.position.z - removeBehindDistance)
             {
                 activeBuildings.RemoveAt(i);
                 ReturnBuildingToPool(building);
             }
         }
+    }
+
+    // Cuánto avanza la sombra hacia delante por cada unidad de altura, según la luz principal.
+    private float GetForwardShadowPerMeter()
+    {
+        Light sun = RenderSettings.sun;
+        if (sun == null)
+        {
+            return 1.5f;
+        }
+
+        Vector3 direction = sun.transform.forward;
+        return direction.y < -0.1f ? Mathf.Max(0f, direction.z / -direction.y) : 1.5f;
     }
 
     void ReturnBuildingToPool(GameObject building)

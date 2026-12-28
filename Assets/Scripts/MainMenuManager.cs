@@ -195,7 +195,6 @@ public class MainMenu : MonoBehaviour
         AddPreviewRect(rects, bestScoreText);
         AddPreviewRect(rects, skinPreviewText);
         AddPreviewRect(rects, modePreviewText);
-        AddPreviewRect(rects, volumeStatusText);
 
         floatingPreviewRects = rects.ToArray();
         floatingPreviewBasePositions = new Vector2[floatingPreviewRects.Length];
@@ -381,14 +380,8 @@ public class MainMenu : MonoBehaviour
             return;
         }
 
-        if (GameAudioSettings.GetMuted())
-        {
-            volumeStatusText.text = "Audio: Silenciado";
-            return;
-        }
-
-        int volumePercent = Mathf.RoundToInt(GameAudioSettings.GetMasterVolume() * 100f);
-        volumeStatusText.text = "Audio: " + volumePercent + "%";
+        volumeStatusText.text = GameAudioSettings.GetStatusText();
+        GameAudioSettings.ShowMutedState(volumeSlider, volumeStatusText);
     }
 
     private void OnSkinDropdownValueChanged(int value)
@@ -408,6 +401,12 @@ public class MainMenu : MonoBehaviour
 
     private void OnVolumeSliderValueChanged(float value)
     {
+        // Mover la barra quita el silencio.
+        if (muteToggle != null)
+        {
+            muteToggle.isOn = false;
+        }
+
         OnVolumeChanged();
     }
 
@@ -545,6 +544,31 @@ public static class GameAudioSettings
         PlayerPrefs.SetInt(MutedKey, value ? 1 : 0);
         PlayerPrefs.Save();
         Apply();
+    }
+
+    public static string GetStatusText()
+    {
+        return GetMuted() ? "Silenciado" : Mathf.RoundToInt(GetMasterVolume() * 100f) + "%";
+    }
+
+    // Con el sonido silenciado la barra se atenúa y el texto cambia de color.
+    public static void ShowMutedState(Slider slider, Graphic statusLabel)
+    {
+        bool muted = GetMuted();
+        if (slider != null)
+        {
+            if (!slider.TryGetComponent(out CanvasGroup group))
+            {
+                group = slider.gameObject.AddComponent<CanvasGroup>();
+            }
+
+            group.alpha = muted ? 0.35f : 1f;
+        }
+
+        if (statusLabel != null)
+        {
+            statusLabel.color = muted ? new Color(1f, 0.45f, 0.45f, 1f) : new Color(0.72f, 0.79f, 0.9f, 1f);
+        }
     }
 
     public static void Apply()

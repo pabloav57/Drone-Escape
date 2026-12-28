@@ -57,6 +57,7 @@ public class GameController : MonoBehaviour
     private CanvasGroup gameOverCanvasGroup;
     private Image gameOverCard;
     private GameObject audioControls;
+    private TextMeshProUGUI volumeStatusLabel;
     [SerializeField] private Image hudLeftPanel;
     private Image impactFlashImage;
     private TextMeshProUGUI scorePopupText;
@@ -279,11 +280,11 @@ public class GameController : MonoBehaviour
                     : "<size=54><color=#FF4D5E>Vuelve a intentarlo</color></size>"
                 : "<size=54><color=#FF4D5E>Game Over</color></size>\n" +
                 "<size=26><color=#AAB6FF>Otra ronda y lo rompes.</color></size>\n\n" +
-                (reachedNewRecord ? "<size=28><color=#FFE27A><b>NUEVO RECORD</b></color></size>\n" : "") +
+                (reachedNewRecord ? "<size=28><color=#FFE27A><b>NUEVO RÉCORD</b></color></size>\n" : "") +
                 (objectiveCompleted ? "<size=24><color=#6DFF9C><b>OBJETIVO COMPLETADO</b></color></size>\n" : "") +
-                "<size=34>Obstaculos: <color=#FFFFFF>" + currentScore + "</color></size>\n" +
+                "<size=34>Obstáculos: <color=#FFFFFF>" + currentScore + "</color></size>\n" +
                 (selectedGameMode == FlightMode.Pursuit ? "<size=24>" + GetObjectiveProgressText() + "</size>\n" : "") +
-                "<size=28>Record: <color=#FFE27A>" + bestScore + "</color></size>\n" +
+                "<size=28>Récord: <color=#FFE27A>" + bestScore + "</color></size>\n" +
                 "<size=24>Tiempo: " + elapsedTime.ToString("F2") + "s</size>\n\n" +
                 (selectedControl == FlightControl.Keyboard ? "<size=22><color=#BFC7D8>Espacio o Enter para reiniciar</color></size>" : "");
         }
@@ -321,9 +322,9 @@ public class GameController : MonoBehaviour
             gameOverText.text =
                 "<size=54><color=#FFE27A>Pausa</color></size>\n" +
                 "<size=26><color=#AAB6FF>Respira, ajusta y sigue.</color></size>\n\n" +
-                (IsTutorial ? "" : "<size=34>Obstaculos: <color=#FFFFFF>" + currentScore + "</color></size>\n") +
+                (IsTutorial ? "" : "<size=34>Obstáculos: <color=#FFFFFF>" + currentScore + "</color></size>\n") +
                 "<size=24>Objetivo: <color=#6DFF9C>" + GetObjectiveProgressText() + "</color></size>\n" +
-                (IsTutorial ? "" : "<size=28>Record: <color=#FFE27A>" + bestScore + "</color></size>\n") +
+                (IsTutorial ? "" : "<size=28>Récord: <color=#FFE27A>" + bestScore + "</color></size>\n") +
                 "<size=24>Tiempo: " + elapsedTime.ToString("F2") + "s</size>\n\n" +
                 (selectedControl == FlightControl.Keyboard ? "<size=22><color=#BFC7D8>ESC para reanudar</color></size>" : "");
         }
@@ -1083,7 +1084,7 @@ public class GameController : MonoBehaviour
 
         if (recordPopupText != null && isNewRecord)
         {
-            recordPopupText.text = "NUEVO RECORD";
+            recordPopupText.text = "NUEVO RÉCORD";
         }
 
         RectTransform rect = scorePopupText.rectTransform;
@@ -1140,12 +1141,12 @@ public class GameController : MonoBehaviour
 
         if (volumeSlider == null)
         {
-            CreateAudioLabel(audioControls.transform, "VOLUMEN", new Vector2(-170f, 0f), 110f);
+            CreateAudioLabel(audioControls.transform, "VOLUMEN", new Vector2(-200f, 0f), 110f);
 
             GameObject sliderObject = DefaultControls.CreateSlider(new DefaultControls.Resources());
             sliderObject.transform.SetParent(audioControls.transform, false);
             volumeSlider = sliderObject.GetComponent<Slider>();
-            PlaceInMenu((RectTransform)sliderObject.transform, new Vector2(0f, 0f), new Vector2(210f, 22f));
+            PlaceInMenu((RectTransform)sliderObject.transform, new Vector2(-45f, 0f), new Vector2(190f, 22f));
 
             Image background = sliderObject.transform.Find("Background").GetComponent<Image>();
             background.color = new Color(0.16f, 0.22f, 0.32f, 1f);
@@ -1157,13 +1158,16 @@ public class GameController : MonoBehaviour
             GameObject toggleObject = DefaultControls.CreateToggle(new DefaultControls.Resources());
             toggleObject.transform.SetParent(audioControls.transform, false);
             muteToggle = toggleObject.GetComponent<Toggle>();
-            PlaceInMenu((RectTransform)toggleObject.transform, new Vector2(195f, 0f), new Vector2(120f, 20f));
-            muteToggle.graphic.color = accentColor;
+            PlaceInMenu((RectTransform)toggleObject.transform, new Vector2(230f, 0f), new Vector2(120f, 20f));
+            muteToggle.graphic.color = new Color(0.95f, 0.4f, 0.45f, 1f);
+            muteToggle.graphic.rectTransform.sizeDelta = new Vector2(12f, 12f);
 
             toggleObject.transform.Find("Label").gameObject.SetActive(false);
             TextMeshProUGUI label = CreateAudioLabel(toggleObject.transform, "Silenciar", new Vector2(14f, 0f), 90f);
             label.raycastTarget = true;
         }
+
+        volumeStatusLabel = CreateAudioLabel(audioControls.transform, "", new Vector2(105f, 0f), 100f);
 
         // Sin navegación por teclado, para que las flechas no cambien el volumen sin querer.
         Navigation noNavigation = new Navigation { mode = Navigation.Mode.None };
@@ -1174,6 +1178,16 @@ public class GameController : MonoBehaviour
         volumeSlider.maxValue = 1f;
         volumeSlider.onValueChanged.AddListener(GameAudioSettings.SetMasterVolume);
         muteToggle.onValueChanged.AddListener(GameAudioSettings.SetMuted);
+        // Mover la barra quita el silencio.
+        volumeSlider.onValueChanged.AddListener(_ => muteToggle.isOn = false);
+        volumeSlider.onValueChanged.AddListener(_ => RefreshAudioStatus());
+        muteToggle.onValueChanged.AddListener(_ => RefreshAudioStatus());
+    }
+
+    private void RefreshAudioStatus()
+    {
+        volumeStatusLabel.text = GameAudioSettings.GetStatusText();
+        GameAudioSettings.ShowMutedState(volumeSlider, volumeStatusLabel);
     }
 
     private TextMeshProUGUI CreateAudioLabel(Transform parent, string content, Vector2 position, float width)
@@ -1211,6 +1225,7 @@ public class GameController : MonoBehaviour
         {
             volumeSlider.SetValueWithoutNotify(GameAudioSettings.GetMasterVolume());
             muteToggle.SetIsOnWithoutNotify(GameAudioSettings.GetMuted());
+            RefreshAudioStatus();
         }
 
         audioControls.SetActive(visible);
@@ -1379,8 +1394,23 @@ public class GameController : MonoBehaviour
 
         StyleMenuButton(resumeButton, "Reanudar", new Color(0.34f, 0.75f, 1f, 1f));
         StyleMenuButton(restartButton, IsTutorial ? "Repetir" : "Reintentar", new Color(0.38f, 0.84f, 0.58f, 1f));
+        MatchButtonShape(mainMenuButton, restartButton);
         StyleMenuButton(mainMenuButton, "Menú", new Color(0.55f, 0.65f, 0.82f, 1f));
         StyleMenuButton(exitButton, "Salir", new Color(0.95f, 0.4f, 0.45f, 1f));
+    }
+
+    // El botón "Menú" se crea por código: toma la forma de otro botón para que no destaque.
+    private static void MatchButtonShape(Button button, Button reference)
+    {
+        if (button == null || reference == null ||
+            !button.TryGetComponent(out Image image) || !reference.TryGetComponent(out Image source))
+        {
+            return;
+        }
+
+        image.sprite = source.sprite;
+        image.type = source.type;
+        image.pixelsPerUnitMultiplier = source.pixelsPerUnitMultiplier;
     }
 
     private void EnsureMainMenuButton()

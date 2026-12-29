@@ -7,6 +7,10 @@ public class ObstacleSpawner : MonoBehaviour
     private const float LaneSpacing = 8f;
     private const float ScoreClearance = 8f;
     private const float RecycleDistance = 18f;
+    private const int MaxWaveSize = 3;
+    private const float WaveStagger = 0.55f;
+    private const float WavePauseScale = 0.65f;
+    private const float FirstDroneDistance = 90f;
 
     public GameObject[] obstaclePrefabs;
     public GameObject erraticDronePrefab;
@@ -15,6 +19,10 @@ public class ObstacleSpawner : MonoBehaviour
     public float baseSpawnInterval = 3.2f;
     public float minSpawnInterval = 1.5f;
     public float obstacleDistance = 64f;
+    [Tooltip("Distancia a la que aparecen los drones, lo bastante lejos para que los tape la niebla.")]
+    [SerializeField, Min(60f)] private float spawnDistance = 180f;
+    [Tooltip("Desviación máxima, a los lados y en altura, respecto a la posición del jugador.")]
+    [SerializeField] private Vector2 spawnSpread = new Vector2(4.5f, 1.5f);
     public float baseObstacleSpeed = 15f;
     public float maxObstacleSpeed = 27f;
     public float difficultyRampDuration = 90f;
@@ -29,10 +37,8 @@ public class ObstacleSpawner : MonoBehaviour
     private DroneController pilot;
     private float elapsedTime;
     private float spawnTimer;
-    private float lastRowZ = float.NegativeInfinity;
     private float runwayCenterX;
-    private int safeLane = 1;
-    private int pendingSafeLane = -1;
+    private int waveRemaining;
     private PursuitPhase pursuitPhase;
     private float phaseRemaining;
     private Vector2 warnedPosition;
@@ -75,7 +81,7 @@ public class ObstacleSpawner : MonoBehaviour
         }
         else
         {
-            TrySpawnRandomRow(0f);
+            SpawnAtPlayer(0f, FirstDroneDistance);
         }
 
         phaseRemaining = 8f;
@@ -86,10 +92,10 @@ public class ObstacleSpawner : MonoBehaviour
         float introY = drone.position.y;
         float closingSpeed = baseObstacleSpeed + (pilot != null ? pilot.forwardSpeed : 8f);
         SpawnObstacle(new Vector3(runwayCenterX, introY, drone.position.z + closingSpeed * 3.6f), 0f);
-        lastRowZ = drone.position.z + closingSpeed * 8.6f;
+        float rowZ = drone.position.z + closingSpeed * 8.6f;
         for (int lane = 0; lane < LaneCount; lane++)
         {
-            SpawnObstacle(new Vector3(LaneX(lane), introY, lastRowZ), 0f);
+            SpawnObstacle(new Vector3(LaneX(lane), introY, rowZ), 0f);
         }
     }
 
@@ -104,23 +110,34 @@ public class ObstacleSpawner : MonoBehaviour
         elapsedTime += step;
         float ramp = mode == FlightMode.Tutorial ? 0f : Mathf.Clamp01(elapsedTime / Mathf.Max(1f, difficultyRampDuration));
         float speed = Mathf.Lerp(baseObstacleSpeed, maxObstacleSpeed, ramp);
-        lastRowZ -= speed * step;
         AdvanceObstacles(speed * step, step);
 
         if (mode == FlightMode.Tutorial || pursuitPhase == PursuitPhase.Warning || pursuitPhase == PursuitPhase.Active)
         {
+            waveRemaining = 0;
             return;
         }
 
-        // Leave time for the last regular row to pass before the next pursuer arrives.
+        // Leave time for the last regular drone to pass before the next pursuer arrives.
         if (pursuitPhase == PursuitPhase.Respite && phaseRemaining < 3.5f)
         {
             return;
         }
 
         spawnTimer += step;
-        if (spawnTimer >= Mathf.Lerp(baseSpawnInterval, minSpawnInterval, ramp) && TrySpawnRandomRow(ramp))
+        if (waveRemaining > 0)
         {
+            if (spawnTimer >= WaveStagger)
+            {
+                SpawnAtPlayer(ramp, spawnDistance);
+                waveRemaining--;
+                spawnTimer = 0f;
+            }
+        }
+        else if (spawnTimer >= Mathf.Lerp(baseSpawnInterval, minSpawnInterval, ramp) * WavePauseScale)
+        {
+            SpawnAtPlayer(ramp, spawnDistance);
+            waveRemaining = WaveSize(ramp) - 1;
             spawnTimer = 0f;
         }
     }
@@ -151,66 +168,24 @@ public class ObstacleSpawner : MonoBehaviour
         minSpawnInterval *= modeInterval / difficulty;
     }
 
-    private bool TrySpawnRandomRow(float ramp)
+    // One drone at first, then staggered groups of two and three as the flight goes on.
+    private int WaveSize(float ramp)
     {
-        // Keep a whole lane open and move the opening by at most one lane per row.
-        if (pendingSafeLane < 0)
-        {
-            pendingSafeLane = Random.Range(Mathf.Max(0, safeLane - 1), Mathf.Min(LaneCount, safeLane + 2));
-        }
-
-        float lateralSpeed = pilot != null ? pilot.lateralSpeed : 8f;
-        float crossingSeconds = pendingSafeLane == safeLane ? 0f : LaneSpacing / Mathf.Max(0.1f, lateralSpeed);
-        // El jugador puede activar el turbo después de generar la fila.
-        float closingSpeed = maxObstacleSpeed + (pilot != null ? pilot.MaxForwardSpeed : 8f);
-        float rowGap = (crossingSeconds + 0.8f) * closingSpeed + 2f * ScoreClearance;
-        float spawnZ = drone.position.z + Mathf.Max(obstacleDistance, closingSpeed * 1.65f);
-        if (spawnZ < lastRowZ + rowGap)
-        {
-            return false;
-        }
-
-        lastRowZ = spawnZ;
-        safeLane = pendingSafeLane;
-        pendingSafeLane = -1;
-
-        // Use the pilot's altitude and a second height in the two lanes outside the opening.
-        float minHeight = pilot != null ? pilot.minHeight : 1.5f;
-        float maxHeight = pilot != null ? pilot.maxHeight : 18f;
-        float playerHeight = Mathf.Clamp(drone.position.y, minHeight, maxHeight);
-        float secondHeight = playerHeight + (playerHeight < (minHeight + maxHeight) * 0.5f ? 5f : -5f);
-        secondHeight = Mathf.Clamp(secondHeight, minHeight, maxHeight);
-        int firstSlot = 2 * Random.Range(0, 2);
-        int secondSlot = (firstSlot + Random.Range(1, 4)) % 4;
-        float sway = Mathf.Lerp(0.3f, 1f, ramp);
-        SpawnInSlot(firstSlot, playerHeight, secondHeight, sway);
-        SpawnInSlot(secondSlot, playerHeight, secondHeight, sway);
-        if (mode != FlightMode.Zen && ramp >= 0.4f)
-        {
-            for (int slot = 0; slot < 4; slot++)
-            {
-                if (slot != firstSlot && slot != secondSlot)
-                {
-                    SpawnInSlot(slot, playerHeight, secondHeight, sway);
-                    break;
-                }
-            }
-        }
-
-        return true;
+        int size = ramp < 0.25f ? 1 : ramp < 0.6f ? 2 : MaxWaveSize;
+        return mode == FlightMode.Zen ? Mathf.Min(size, 2) : size;
     }
 
-    private void SpawnInSlot(int slot, float playerHeight, float secondHeight, float sway)
+    // Spawn around the pilot, not always head on, so that staying still is never safe.
+    private void SpawnAtPlayer(float ramp, float distance)
     {
-        int lane = slot / 2;
-        if (lane >= safeLane)
-        {
-            lane++;
-        }
-
-        float y = slot % 2 == 0 ? playerHeight : secondHeight;
-        Vector3 position = new Vector3(LaneX(lane), y, lastRowZ);
-        SpawnObstacle(position, sway);
+        // El jugador puede activar el turbo después de generar el dron.
+        float closingSpeed = maxObstacleSpeed + (pilot != null ? pilot.MaxForwardSpeed : 8f);
+        float minHeight = pilot != null ? pilot.minHeight : 1.5f;
+        float maxHeight = pilot != null ? pilot.maxHeight : 18f;
+        float x = drone.position.x + Random.Range(-spawnSpread.x, spawnSpread.x);
+        float y = Mathf.Clamp(drone.position.y + Random.Range(-spawnSpread.y, spawnSpread.y), minHeight, maxHeight);
+        float z = drone.position.z + Mathf.Max(distance, obstacleDistance, closingSpeed * 1.65f);
+        SpawnObstacle(new Vector3(x, y, z), Mathf.Lerp(0.3f, 1f, ramp));
     }
 
     private float LaneX(int lane)

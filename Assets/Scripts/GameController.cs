@@ -43,6 +43,8 @@ public class GameController : MonoBehaviour
 
     private float elapsedTime;
     private bool isGameOver;
+    private const float RestartKeyDelay = 1f;
+    private float gameOverTime;
     private bool isPaused = true;
     private bool isTransitioning;
     private bool isCountingDown = true;
@@ -173,7 +175,8 @@ public class GameController : MonoBehaviour
             TogglePause();
         }
 
-        if (isGameOver && keyboard != null &&
+        // Ignore keys for a moment, so a late turbo tap does not skip the results.
+        if (isGameOver && keyboard != null && Time.unscaledTime - gameOverTime >= RestartKeyDelay &&
             (keyboard.spaceKey.wasPressedThisFrame || keyboard.enterKey.wasPressedThisFrame))
         {
             RestartGame();
@@ -250,6 +253,7 @@ public class GameController : MonoBehaviour
 
         isGameOver = true;
         isPaused = true;
+        gameOverTime = Time.unscaledTime;
         if (IsTutorial && objectiveCompleted)
         {
             if (feedbackAudioSource != null && recordBlipClip != null)

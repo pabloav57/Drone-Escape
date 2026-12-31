@@ -13,6 +13,13 @@ public class GameController : MonoBehaviour
     private const int PursuitEscapeTarget = 3;
     private static int restartBuildIndex = -1;
 
+    private static readonly (FlightRegion region, string name, string title)[] Route =
+    {
+        (FlightRegion.City, "Ciudad", "Supera la ciudad"),
+        (FlightRegion.Countryside, "Campo", "Cruza el campo"),
+        (FlightRegion.Mountains, "Montaña", "Cruza la montaña")
+    };
+
     public GameObject startMenu;
     public TextMeshProUGUI startText;
     public TextMeshProUGUI gameOverText;
@@ -66,6 +73,7 @@ public class GameController : MonoBehaviour
     private TextMeshProUGUI recordPopupText;
     [SerializeField] private TextMeshProUGUI objectiveText;
     private TextMeshProUGUI objectivePopupText;
+    private CanvasGroup objectiveBanner;
     [SerializeField] private TextMeshProUGUI turboText;
     [SerializeField] private GameObject turboPanel;
     [Header("Botones táctiles (Pausa y Recentrar)")]
@@ -80,10 +88,21 @@ public class GameController : MonoBehaviour
     private Vector3 scoreTextBaseScale = Vector3.one;
     private Vector3 bestScoreTextBaseScale = Vector3.one;
     private bool reachedNewRecord;
-    private bool objectiveCompleted;
+    private bool tutorialCompleted;
+    private int completedStages;
+    private int stageStartScore;
+    private float stageStartTime;
+    private int StageScore => currentScore - stageStartScore;
+    private float StageTime => elapsedTime - stageStartTime;
+    private int RouteIndex => completedStages % Route.Length;
+    internal FlightRegion Region => Route[RouteIndex].region;
+    private string StageName => Route[RouteIndex].name;
+    private string StageLabel => $"Etapa {completedStages + 1} · {StageName}";
+
     private int objectiveScoreTarget;
     private float objectiveTimeTarget;
     private string objectiveTitle;
+    private string objectiveHeader;
     private Coroutine scorePulseRoutine;
     private Coroutine scorePopupRoutine;
     private Coroutine impactFlashRoutine;
@@ -254,7 +273,7 @@ public class GameController : MonoBehaviour
         isGameOver = true;
         isPaused = true;
         gameOverTime = Time.unscaledTime;
-        if (IsTutorial && objectiveCompleted)
+        if (IsTutorial && tutorialCompleted)
         {
             if (feedbackAudioSource != null && recordBlipClip != null)
             {
@@ -283,15 +302,15 @@ public class GameController : MonoBehaviour
         {
             gameOverText.gameObject.SetActive(true);
             gameOverText.text = IsTutorial
-                ? objectiveCompleted
+                ? tutorialCompleted
                     ? "<size=54><color=#6DFF9C>Tutorial completado</color></size>"
                     : "<size=54><color=#FF4D5E>Vuelve a intentarlo</color></size>"
                 : "<size=54><color=#FF4D5E>Game Over</color></size>\n" +
-                "<size=26><color=#AAB6FF>Otra ronda y lo rompes.</color></size>\n\n" +
+                $"<size=26><color=#AAB6FF>{StageLabel}</color></size>\n" +
                 (reachedNewRecord ? "<size=28><color=#FFE27A><b>NUEVO RÉCORD</b></color></size>\n" : "") +
-                (objectiveCompleted ? "<size=24><color=#6DFF9C><b>OBJETIVO COMPLETADO</b></color></size>\n" : "") +
+                $"<size=24><color=#6DFF9C>Etapas superadas: {completedStages}</color>" +
+                (selectedGameMode == FlightMode.Pursuit ? " · " + GetObjectiveProgressText() : "") + "</size>\n" +
                 "<size=34>Obstáculos: <color=#FFFFFF>" + currentScore + "</color></size>\n" +
-                (selectedGameMode == FlightMode.Pursuit ? "<size=24>" + GetObjectiveProgressText() + "</size>\n" : "") +
                 "<size=28>Récord: <color=#FFE27A>" + bestScore + "</color></size>\n" +
                 "<size=24>Tiempo: " + elapsedTime.ToString("F2") + "s</size>\n\n" +
                 (selectedControl == FlightControl.Keyboard ? "<size=22><color=#BFC7D8>Espacio o Enter para reiniciar</color></size>" : "");
@@ -329,7 +348,7 @@ public class GameController : MonoBehaviour
             gameOverText.gameObject.SetActive(true);
             gameOverText.text =
                 "<size=54><color=#FFE27A>Pausa</color></size>\n" +
-                "<size=26><color=#AAB6FF>Respira, ajusta y sigue.</color></size>\n\n" +
+                $"<size=26><color=#AAB6FF>{(IsTutorial ? "Tutorial" : StageLabel)}</color></size>\n\n" +
                 (IsTutorial ? "" : "<size=34>Obstáculos: <color=#FFFFFF>" + currentScore + "</color></size>\n") +
                 "<size=24>Objetivo: <color=#6DFF9C>" + GetObjectiveProgressText() + "</color></size>\n" +
                 (IsTutorial ? "" : "<size=28>Récord: <color=#FFE27A>" + bestScore + "</color></size>\n") +
@@ -577,23 +596,29 @@ public class GameController : MonoBehaviour
             return;
         }
 
+        GameObject banner = new GameObject("ObjectiveBanner", typeof(RectTransform), typeof(Image), typeof(CanvasGroup));
+        banner.transform.SetParent(parent, false);
+        objectiveBanner = banner.GetComponent<CanvasGroup>();
+        objectiveBanner.alpha = 0f;
+        objectiveBanner.blocksRaycasts = false;
+        Image backdrop = banner.GetComponent<Image>();
+        backdrop.color = new Color(0.04f, 0.08f, 0.13f, 0.88f);
+        RectTransform rect = backdrop.rectTransform;
+        rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 1f);
+        rect.sizeDelta = new Vector2(420f, 56f);
+
         GameObject popupObject = new GameObject("ObjectivePopupText", typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
-        popupObject.transform.SetParent(parent, false);
+        popupObject.transform.SetParent(banner.transform, false);
         objectivePopupText = popupObject.GetComponent<TextMeshProUGUI>();
         objectivePopupText.text = "";
         objectivePopupText.font = objectiveText != null ? objectiveText.font : null;
         objectivePopupText.fontSize = 34f;
         objectivePopupText.fontStyle = FontStyles.Bold;
         objectivePopupText.alignment = TextAlignmentOptions.Center;
-        objectivePopupText.color = new Color(0.42f, 1f, 0.62f, 0f);
+        objectivePopupText.color = new Color(0.42f, 1f, 0.62f);
         objectivePopupText.raycastTarget = false;
 
-        RectTransform rect = objectivePopupText.rectTransform;
-        rect.anchorMin = new Vector2(0.5f, 0.5f);
-        rect.anchorMax = new Vector2(0.5f, 0.5f);
-        rect.pivot = new Vector2(0.5f, 0.5f);
-        rect.anchoredPosition = new Vector2(0f, 120f);
-        rect.sizeDelta = new Vector2(560f, 72f);
+        objectivePopupText.rectTransform.sizeDelta = rect.sizeDelta;
     }
 
     private void CreateImpactFlashImage(Transform parent)
@@ -756,6 +781,7 @@ public class GameController : MonoBehaviour
     private void ConfigureRunObjective()
     {
         int difficultyBonus = Mathf.Max(0, selectedDifficulty) * 10;
+        objectiveHeader = IsTutorial ? "OBJETIVO" : $"ETAPA {completedStages + 1} · {StageName.ToUpperInvariant()}";
 
         switch (selectedGameMode)
         {
@@ -779,7 +805,7 @@ public class GameController : MonoBehaviour
             default:
                 objectiveScoreTarget = 50 + difficultyBonus;
                 objectiveTimeTarget = 60f;
-                objectiveTitle = "Supera la ciudad";
+                objectiveTitle = Route[RouteIndex].title;
                 break;
         }
     }
@@ -791,54 +817,58 @@ public class GameController : MonoBehaviour
             return;
         }
 
-        string statusColor = objectiveCompleted ? "#6DFF9C" : "#AAB6FF";
-        string status = objectiveCompleted ? "COMPLETADO" : GetObjectiveProgressText();
-        objectiveText.text = "<size=16><color=#AEB8C8>OBJETIVO</color></size>\n" +
-                             "<color=" + statusColor + ">" + objectiveTitle + " - " + status + "</color>";
+        string progress = tutorialCompleted ? "COMPLETADO" : GetObjectiveProgressText();
+        objectiveText.text = $"<size=16><color=#AEB8C8>{objectiveHeader}</color></size>\n" +
+                             $"<color=#AAB6FF>{objectiveTitle} - {progress}</color>";
     }
 
     private string GetObjectiveProgressText()
     {
         if (selectedGameMode == FlightMode.Pursuit)
         {
-            return $"{Mathf.Min(pursuitEscapes, PursuitEscapeTarget)}/{PursuitEscapeTarget} persecuciones superadas";
+            return $"{pursuitEscapes}/{PursuitEscapeTarget} persecuciones";
         }
 
-        int shownTime = Mathf.FloorToInt(Mathf.Min(elapsedTime, objectiveTimeTarget));
-        if (IsTutorial)
-        {
-            return $"{shownTime}/{objectiveTimeTarget:0} s";
-        }
-
-        return currentScore + "/" + objectiveScoreTarget + " obstáculos  |  " + shownTime + "/" + Mathf.FloorToInt(objectiveTimeTarget) + "s";
+        int seconds = Mathf.FloorToInt(Mathf.Min(StageTime, objectiveTimeTarget));
+        return IsTutorial
+            ? $"{seconds}/{objectiveTimeTarget:0} s"
+            : $"{StageScore}/{objectiveScoreTarget} obstáculos  o  {seconds}/{objectiveTimeTarget:0} s";
     }
 
     private void EvaluateRunObjective()
     {
-        if (objectiveCompleted)
+        if (!IsPlaying || tutorialCompleted)
         {
             return;
         }
 
-        bool goalReached = selectedGameMode switch
+        if (IsTutorial)
         {
-            FlightMode.Pursuit => pursuitEscapes >= PursuitEscapeTarget,
-            FlightMode.Tutorial => elapsedTime >= objectiveTimeTarget,
-            _ => currentScore >= objectiveScoreTarget || elapsedTime >= objectiveTimeTarget
-        };
-        if (goalReached)
-        {
-            objectiveCompleted = true;
-            RefreshObjectiveHud();
-            if (IsTutorial)
+            if (elapsedTime >= objectiveTimeTarget)
             {
+                tutorialCompleted = true;
+                RefreshObjectiveHud();
                 EndGame();
             }
-            else
-            {
-                ShowObjectiveCompletedPopup();
-            }
+            return;
         }
+
+        bool reached = selectedGameMode == FlightMode.Pursuit
+            ? pursuitEscapes >= PursuitEscapeTarget
+            : StageScore >= objectiveScoreTarget || StageTime >= objectiveTimeTarget;
+        if (!reached)
+        {
+            return;
+        }
+
+        // Los tres tipos de progreso pertenecen a la etapa. El marcador y el récord son de toda la partida.
+        completedStages++;
+        stageStartScore = currentScore;
+        stageStartTime = elapsedTime;
+        pursuitEscapes = 0;
+        ConfigureRunObjective();
+        RefreshObjectiveHud();
+        ShowObjectiveCompletedPopup();
     }
 
     private void ShowObjectiveCompletedPopup()
@@ -858,31 +888,23 @@ public class GameController : MonoBehaviour
 
     private IEnumerator ObjectivePopupRoutine()
     {
-        objectivePopupText.text = "OBJETIVO COMPLETADO";
-        RectTransform rect = objectivePopupText.rectTransform;
-        Vector2 startPosition = new Vector2(0f, 110f);
-        Vector2 endPosition = new Vector2(0f, 145f);
+        objectivePopupText.text = $"¡Etapa {completedStages} superada!";
+        RectTransform rect = (RectTransform)objectiveBanner.transform;
+        Vector2 startPosition = new Vector2(0f, -180f);
+        Vector2 endPosition = new Vector2(0f, -160f);
         float duration = 1.4f;
         float elapsed = 0f;
 
-        while (elapsed < duration)
+        while (elapsed < duration && IsPlaying)
         {
-            elapsed += Time.unscaledDeltaTime;
+            elapsed += Time.deltaTime;
             float progress = Mathf.Clamp01(elapsed / duration);
             rect.anchoredPosition = Vector2.Lerp(startPosition, endPosition, progress);
-            Color color = objectivePopupText.color;
-            color.a = progress < 0.7f ? 1f : Mathf.Lerp(1f, 0f, (progress - 0.7f) / 0.3f);
-            objectivePopupText.color = color;
-            objectivePopupText.transform.localScale = Vector3.one * (1f + Mathf.Sin(progress * Mathf.PI) * 0.08f);
+            objectiveBanner.alpha = 1f - Mathf.InverseLerp(0.7f, 1f, progress);
             yield return null;
         }
 
-        objectivePopupText.text = "";
-        objectivePopupText.transform.localScale = Vector3.one;
-        rect.anchoredPosition = startPosition;
-        Color finalColor = objectivePopupText.color;
-        finalColor.a = 0f;
-        objectivePopupText.color = finalColor;
+        objectiveBanner.alpha = 0f;
         objectivePopupRoutine = null;
     }
 
@@ -978,7 +1000,7 @@ public class GameController : MonoBehaviour
         feedbackAudioSource.playOnAwake = false;
         feedbackAudioSource.loop = false;
         feedbackAudioSource.spatialBlend = 0f;
-        feedbackAudioSource.volume = 1f;
+        feedbackAudioSource.volume = GameAudioSettings.Effects;
 
         scoreBlipClip = CreateToneClip("ScoreBlip", 860f, 0.055f, 0.22f);
         recordBlipClip = CreateToneClip("RecordBlip", 1180f, 0.12f, 0.26f);

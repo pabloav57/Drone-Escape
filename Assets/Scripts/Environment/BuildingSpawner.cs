@@ -37,6 +37,12 @@ public class BuildingSpawner : MonoBehaviour
     public Color windowColor = new Color(0.82f, 0.92f, 1f, 1f);
     public Color warmWindowColor = new Color(1f, 0.78f, 0.45f, 1f);
 
+    public float TravelDistance { get; private set; }
+
+    private GameController gameController;
+    private FlightRegion region;
+    private FlightScenery scenery;
+
     private float elapsedTime;
     private readonly Queue<GameObject> buildingPool = new Queue<GameObject>();
     private readonly List<GameObject> activeBuildings = new List<GameObject>();
@@ -58,6 +64,7 @@ public class BuildingSpawner : MonoBehaviour
             return;
         }
 
+        gameController = FindAnyObjectByType<GameController>();
         SetDifficulty(RunSettings.Difficulty);
         ApplyGameModeTuning();
         currentGap = startGap * gapMultiplier;
@@ -69,7 +76,7 @@ public class BuildingSpawner : MonoBehaviour
 
     void Update()
     {
-        if (drone == null || buildingPrefab == null)
+        if (drone == null || buildingPrefab == null || Time.timeScale == 0f)
         {
             return;
         }
@@ -81,6 +88,31 @@ public class BuildingSpawner : MonoBehaviour
 
         MoveBuildings();
         FillCity();
+    }
+
+    void LateUpdate()
+    {
+        if (gameController == null || drone == null || buildingPrefab == null || gameController.Region == region)
+        {
+            return;
+        }
+
+        region = gameController.Region;
+        scenery ??= new FlightScenery(buildingPrefab);
+        // No sustituir un obstáculo junto al jugador. La zona anterior se queda atrás al volar.
+        foreach (GameObject item in activeBuildings)
+        {
+            Vector3 scale = item.transform.localScale;
+            if (item.transform.position.z - 0.5f * scale.z > drone.position.z + firstBuildingDistance)
+            {
+                StyleObstacle(item, Mathf.Clamp(scale.y, minHeight, maxHeight), scale.x);
+            }
+        }
+    }
+
+    private void OnDestroy()
+    {
+        scenery?.Dispose();
     }
 
     void SetDifficulty(int difficultyIndex)
@@ -188,7 +220,6 @@ public class BuildingSpawner : MonoBehaviour
         Vector3 spawnPosition = new Vector3(xPosition, height / 2f, zPosition);
         building.transform.position = spawnPosition;
         building.transform.localScale = new Vector3(width, height, width);
-        ApplyBuildingStyle(building, height, width);
 
         if (!building.TryGetComponent(out BoxCollider collider))
         {
@@ -198,6 +229,7 @@ public class BuildingSpawner : MonoBehaviour
         collider.size = Vector3.one;
         collider.center = Vector3.zero;
         collider.isTrigger = false;
+        StyleObstacle(building, height, width);
 
         if (!activeBuildings.Contains(building))
         {
@@ -205,14 +237,25 @@ public class BuildingSpawner : MonoBehaviour
         }
     }
 
+    private void StyleObstacle(GameObject item, float height, float width)
+    {
+        scenery?.Apply(item, region, width, height);
+        if (region == FlightRegion.City)
+        {
+            ApplyBuildingStyle(item, height, width);
+        }
+    }
+
     void MoveBuildings()
     {
+        float advance = currentBuildingSpeed * Time.deltaTime;
+        TravelDistance += advance;
         float shadowPerMeter = GetForwardShadowPerMeter();
 
         for (int i = activeBuildings.Count - 1; i >= 0; i--)
         {
             GameObject building = activeBuildings[i];
-            building.transform.Translate(Vector3.back * currentBuildingSpeed * Time.deltaTime, Space.World);
+            building.transform.Translate(Vector3.back * advance, Space.World);
 
             // La luz proyecta la sombra hacia delante: no se retira mientras pueda seguir en pantalla.
             Vector3 scale = building.transform.localScale;

@@ -6,6 +6,18 @@ public static class GameAudioSettings
     private const string MasterVolumeKey = "MasterVolume";
     private const string MutedKey = "Muted";
 
+    public static float Motors
+    {
+        get => Mathf.Clamp01(PlayerPrefs.GetFloat("Audio.Motors", 1f));
+        set => PlayerPrefs.SetFloat("Audio.Motors", Mathf.Clamp01(value));
+    }
+
+    public static float Effects
+    {
+        get => Mathf.Clamp01(PlayerPrefs.GetFloat("Audio.Effects", 1f));
+        set => PlayerPrefs.SetFloat("Audio.Effects", Mathf.Clamp01(value));
+    }
+
     public static float GetMasterVolume()
     {
         return PlayerPrefs.GetFloat(MasterVolumeKey, 0.8f);

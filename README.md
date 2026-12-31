@@ -2,7 +2,7 @@
 
 ## Descripción
 
-Este es un sencillo juego de drones desarrollado en Unity. El jugador controla un dron que avanza por una ciudad esquivando edificios y otros drones. Al chocar, aparece un menú de "Game Over" desde donde se puede reiniciar la partida, volver al menú principal o salir.
+Pilota un dron por la ciudad, el campo y la montaña. Esquiva otros drones, edificios, árboles y picos. Al chocar, puedes reintentar el vuelo, volver al menú principal o salir.
 
 ## Características
 
@@ -10,17 +10,21 @@ Este es un sencillo juego de drones desarrollado en Unity. El jugador controla u
 
 - Elige Clásico, Zen, Rush, Persecución o Tutorial en el selector de modo.
 
-- En Persecución, esquiva al dron tras cada aviso y supera tres persecuciones. Entre ataques hay un breve descanso.
+- En Persecución, esquiva al dron tras cada aviso y supera tres persecuciones por etapa. Entre ataques hay un breve descanso.
 
 - Seis skins para el dron: Clásico, Naranja, Verde, Azul, Negro y Blanco y Negro.
 
 - Puntuación por obstáculos superados, con récord por modo y dificultad.
 
-- Objetivo en cada partida: superar un número de obstáculos o aguantar un tiempo determinado.
+- En Clásico, Zen y Rush, pasa a la siguiente etapa al superar la cantidad de obstáculos indicada o al alcanzar el tiempo marcado, lo que ocurra primero.
 
-- El escenario cambia según la puntuación: Verde, Carretera, Desierto y Nocturno.
+- La ruta comienza en la ciudad, sigue por el campo y la montaña y vuelve a la ciudad en la etapa 4. El objetivo superior cuenta el progreso de la etapa actual. Los marcadores laterales conservan el total del vuelo. El tutorial termina al completar su recorrido.
 
-- Cuenta atrás al empezar, menú de pausa y ajustes de volumen y silencio en ambos menús.
+- Por defecto, la pista cambia cada 80 puntos entre césped, carretera, desierto y pista nocturna. Las marcas del suelo se desplazan junto con los edificios.
+
+- La rueda de ajustes reúne las opciones de control, imagen, sonido y paisaje.
+
+- Cuenta atrás al empezar y acceso al volumen y al silencio desde **Ajustes > Sonido** y el menú de pausa.
 
 ## Controles
 
@@ -50,12 +54,12 @@ Unity 6.7 LTS (`6000.7.1f1`).
 
 ### Scripts (`Assets/Scripts`)
 
-- `Core`: `RunSettings` (modo, dificultad, control elegido y récords), `GameAudioSettings` (volumen y silencio) y los tipos `FlightMode`, `FlightControl` y `PursuitPhase`.
-- `Game`: `GameController` (estado del juego, puntuación, objetivos, interfaz y menús).
-- `Drone`: `DroneController` (movimiento y colisiones), `DroneSkinController` (skins), `CameraFollow` (cámara y efecto de choque) y los sonidos en `MovementSoundController` y `SpaceSoundController`.
-- `Obstacles`: `ObstacleSpawner` y `ObstacleMovement` (generación y movimiento de los obstáculos) y `ErraticDroneMovement` (dron perseguidor).
-- `Environment`: `BuildingSpawner` (edificios), `EnvironmentStyler` (cielo, niebla, iluminación y suelo) y `TerrainGenerator` (terreno).
-- `UI`: `MainMenu` (menú principal y ajustes de la partida) y `MenuDroneShowcase` (dron del menú).
+- `Core` reúne las preferencias de partida y los récords en `RunSettings`, el sonido en `GameAudioSettings`, la imagen en `DisplaySettings` y el paisaje en `SkySettings`. También contiene los tipos `FlightMode`, `FlightControl`, `FlightRegion`, `PursuitPhase` y `SkyMode`.
+- `Game` contiene `GameController`, que gestiona la partida, las etapas, los objetivos, la puntuación y los menús de vuelo.
+- `Drone` agrupa el movimiento y las colisiones en `DroneController`, las skins en `DroneSkinController`, la cámara en `CameraFollow` y el sonido en `MovementSoundController` y `SpaceSoundController`.
+- `Obstacles` agrupa la generación y el movimiento de los obstáculos en `ObstacleSpawner` y `ObstacleMovement`, y el comportamiento del perseguidor en `ErraticDroneMovement`.
+- `Environment` contiene `BuildingSpawner` y `FlightScenery` para los edificios, árboles y montañas, `EnvironmentStyler` para el cielo, la niebla, la iluminación y la pista, y `TerrainGenerator` para el terreno.
+- `UI` contiene el menú principal en `MainMenu`, el dron del menú en `MenuDroneShowcase` y las fichas de ajustes en `SettingsPanel.cs` y `SettingsPanel.Landscape.cs`.
 
 ## Instalación y Ejecución
 
@@ -71,11 +75,47 @@ Para ver el encuadre de la partida sin pulsar Play, abre `GameScene` y seleccion
 
 ## Personalización
 
+### Ajustes
+
+Pulsa la rueda de la esquina superior derecha del menú principal. Puedes pulsar una ficha, usar las flechas de la pantalla o cambiar de ficha con **←** y **→**. Usa **Tab**, **↑** o **↓** para recorrer los botones. **Volver** o **Esc** guarda los cambios y cierra el panel.
+
+- **General** muestra el modo de control y permite cambiarlo si el dispositivo admite varias opciones. El modo de juego, la dificultad y el aspecto del dron se eligen en el menú principal.
+- **Pantalla** ajusta el brillo, el contraste y la saturación del escenario sin alterar los textos de la interfaz. Pulsa **Restablecer imagen** para recuperar los valores originales.
+- **Sonido** permite silenciar el juego y regular el volumen general, el del motor y el turbo, y el de los avisos y puntos.
+- **Paisaje** permite previsualizar y elegir el cielo del menú, el de la partida y el suelo.
+
+### Cielo y clima
+
+En **Paisaje**, el menú y la partida comparten el cielo por defecto. Para configurarlos por separado, desactiva **Mismo cielo en ambos** y elige una opción en **Cielo del menú** y otra en **Cielo de partida**. Al volver a vincularlos se usa la selección activa.
+
+- **Dinámico** alterna entre atardecer y tormenta. Se detiene al pausar la partida. Puedes desactivar los destellos y conservar el movimiento de las nubes.
+- **Aleatorio** elige un cielo fijo al entrar en el menú o al iniciar una partida. Cada escena hace su propio sorteo.
+- **Atardecer**, **Nublado** y **Tormenta** mantienen el cielo quieto y sin destellos.
+- **Color sólido** permite elegir entre azul, gris y oscuro, sin nubes, destellos ni cambios de iluminación por el clima.
+
+Para ajustar el modo dinámico desde Unity, selecciona el material compartido `Assets/Settings/Sky/FlightSky.mat` en el Inspector antes de pulsar Play.
+
+- **Ciclo en segundos** controla la duración de una vuelta completa. Con el valor inicial de 80, el cielo empieza a nublarse a los 10 segundos y alcanza la tormenta entre los segundos 34 y 46.
+- **Tormenta** permite previsualizar un atardecer (0), un cielo cubierto (0,5) o una tormenta (1). Para mantener ese clima durante el juego, pon el ciclo en 0.
+- **Velocidad del viento** ajusta el movimiento de las dos capas de nubes. **Resplandor en las nubes** controla la luz de tormenta. Ponlo en 0 para desactivarla.
+
+El ciclo se inicia al entrar en cada escena y es independiente de los cambios de terreno por puntuación.
+
+### Suelo y marcas de pista
+
+En **Paisaje > Suelo**, elige **Por puntos** para que la pista cambie cada 80 puntos o fija una superficie con **Césped**, **Carretera**, **Desierto** o **Nocturno**. Fijar el suelo mantiene la progresión de las etapas y sus objetivos.
+
+El menú y la partida usan el material `Assets/Settings/FlightPreview/Suelo.mat`. Puedes ajustar en el Inspector los colores de las cuatro superficies. El shader `Assets/Settings/FlightGround.shader` dibuja el pavimento, las marcas y las balizas. El cielo sólido y la opción de desactivar destellos reducen la intensidad de las balizas durante el vuelo.
+
+En `EnvironmentStyler`, `scorePerBiome` determina los puntos entre cambios. Cada transición dura dos segundos de juego y se detiene al pausar. La pista nocturna conserva el cielo elegido en los ajustes.
+
+### Vuelo e interfaz
+
 - En `GameScene`, ajusta la velocidad de vuelo en `DroneController`. El valor predeterminado de `Turbo Multiplier` es 1,75 y aumenta el avance de 8 a 14 unidades por segundo.
 
 - Textos de pausa y "Game Over": se generan en `GameController.cs`.
 
-- Edita el menú principal en `MainScene > Canvas > StartMenu`. Al jugar, `MainMenu.cs` carga las preferencias y conecta los controles.
+- Edita el menú principal en `MainScene > Canvas > StartMenu`. Al jugar, `UI/MainMenu.cs` carga las preferencias y conecta los controles.
 
 ## Futuras Mejoras
 

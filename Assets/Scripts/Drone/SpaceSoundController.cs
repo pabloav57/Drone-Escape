@@ -25,6 +25,7 @@ public class SpaceSoundController : MonoBehaviour
 
     void Start()
     {
+        activeVolume *= GameAudioSettings.Motors;
         audioSource = GetComponent<AudioSource>();
         audioSource.playOnAwake = false;
         audioSource.loop = true;
@@ -144,7 +145,7 @@ public class SpaceSoundController : MonoBehaviour
         targetVolume = isActive ? activeVolume : 0f;
         targetPitch = isActive ? boostPitch : idlePitch;
 
-        if (isActive)
+        if (isActive && activeVolume > 0f)
         {
             PlaySound(turboClip);
         }

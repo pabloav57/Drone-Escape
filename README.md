@@ -55,11 +55,11 @@ Unity 6.7 LTS (`6000.7.1f1`).
 ### Scripts (`Assets/Scripts`)
 
 - `Core` reúne las preferencias de partida y los récords en `RunSettings`, el sonido en `GameAudioSettings`, la imagen en `DisplaySettings` y el paisaje en `SkySettings`. También contiene los tipos `FlightMode`, `FlightControl`, `FlightRegion`, `PursuitPhase` y `SkyMode`.
-- `Game` contiene `GameController`, que gestiona la partida, las etapas, los objetivos, la puntuación y los menús de vuelo, y `GameAudio` reproduce los sonidos de la partida.
+- `Game` contiene `GameController`, que gestiona la partida, las etapas, los objetivos, la puntuación, y `GameAudio` reproduce los sonidos de la partida.
 - `Drone` agrupa el movimiento y las colisiones en `DroneController`, las skins en `DroneSkinController`, la cámara en `CameraFollow` y el sonido en `MovementSoundController` y `SpaceSoundController`.
 - `Obstacles` agrupa la generación y el movimiento de los obstáculos en `ObstacleSpawner` y `ObstacleMovement`, y el comportamiento del perseguidor en `ErraticDroneMovement`.
 - `Environment` contiene `BuildingSpawner` y `FlightScenery` para los edificios, árboles y montañas, `EnvironmentStyler` para el cielo, la niebla, la iluminación y la pista, y `TerrainGenerator` para el terreno.
-- `UI` contiene el menú principal en `MainMenu`, el dron del menú en `MenuDroneShowcase` y las fichas de ajustes en `SettingsPanel.cs` y `SettingsPanel.Landscape.cs`.
+- `UI` contiene el menú principal en `MainMenu`, el dron del menú en `MenuDroneShowcase` y las fichas de ajustes en `SettingsPanel.cs` y `SettingsPanel.Landscape.cs`. `GameMenu` muestra la ventana de pausa y "Game Over", con el aspecto de sus botones en `MenuButtonStyle`.
 
 ## Instalación y Ejecución
 
@@ -113,7 +113,7 @@ En `EnvironmentStyler`, `scorePerBiome` determina los puntos entre cambios. Cada
 
 - En `GameScene`, ajusta la velocidad de vuelo en `DroneController`. El valor predeterminado de `Turbo Multiplier` es 1,75 y aumenta el avance de 8 a 14 unidades por segundo.
 
-- Textos de pausa y "Game Over": se generan en `GameController.cs`.
+- Textos de pausa y "Game Over": se generan en `GameController.cs`; la ventana y sus botones están en `GameMenu.cs`.
 
 - Edita el menú principal en `MainScene > Canvas > StartMenu`. Al jugar, `UI/MainMenu.cs` carga las preferencias y conecta los controles.
 

@@ -22,25 +22,16 @@ public class GameController : MonoBehaviour
 
     public GameObject startMenu;
     public TextMeshProUGUI startText;
-    public TextMeshProUGUI gameOverText;
     public TextMeshProUGUI timerText;
     public TextMeshProUGUI scoreText;
     public TextMeshProUGUI bestScoreText;
     public TextMeshProUGUI gameModeText;
-    public Button restartButton;
-    public Button exitButton;
-    public Button resumeButton;
-    public Button mainMenuButton;
-    public Slider volumeSlider;
-    public Toggle muteToggle;
-    public GameObject gameOverMenu;
     public Transform drone;
     public Image transitionOverlay;
     public string mainMenuSceneName = "MainScene";
     public float transitionDuration = 0.3f;
     public float countdownPopScale = 1.2f;
     public float countdownPulseSpeed = 8f;
-    public float menuFadeDuration = 0.25f;
     public float scorePopScale = 1.18f;
     public float scorePopDuration = 0.18f;
 
@@ -59,10 +50,6 @@ public class GameController : MonoBehaviour
     private PursuitPhase pursuitPhase;
     private float pursuitRemainingTime;
     private int pursuitEscapes;
-    private CanvasGroup gameOverCanvasGroup;
-    private Image gameOverCard;
-    private GameObject audioControls;
-    private TextMeshProUGUI volumeStatusLabel;
     [SerializeField] private Image hudLeftPanel;
     private Image impactFlashImage;
     private TextMeshProUGUI scorePopupText;
@@ -103,8 +90,8 @@ public class GameController : MonoBehaviour
     private Coroutine scorePopupRoutine;
     private Coroutine impactFlashRoutine;
     private Coroutine objectivePopupRoutine;
-    private Coroutine menuFadeRoutine;
     private GameAudio gameAudio;
+    private GameMenu menu;
 
     public int CurrentScore => currentScore;
     public bool IsPlaying => !isGameOver && !isPaused && !isTransitioning;
@@ -131,6 +118,11 @@ public class GameController : MonoBehaviour
             gameAudio = gameObject.AddComponent<GameAudio>();
         }
 
+        if (!TryGetComponent(out menu))
+        {
+            menu = gameObject.AddComponent<GameMenu>();
+        }
+
         EnsureEnvironmentStyler();
         selectedDifficulty = RunSettings.Difficulty;
         selectedGameMode = RunSettings.Mode;
@@ -142,11 +134,13 @@ public class GameController : MonoBehaviour
         }
         ConfigureRunObjective();
 
-        RegisterButtonCallbacks();
         ConfigureHudPresentation();
-        SetupMenuCanvasGroup();
-        ConfigureGameOverPresentation();
-        HideMenus();
+        menu.Initialize(IsTutorial, RestartGame, ResumeGameFromButton, ReturnToMainMenu, ExitGame);
+        if (startMenu != null)
+        {
+            startMenu.SetActive(false);
+        }
+
         RefreshHud();
         int buildIndex = SceneManager.GetActiveScene().buildIndex;
         bool quickRestart = restartBuildIndex >= 0 && restartBuildIndex == buildIndex;
@@ -283,42 +277,21 @@ public class GameController : MonoBehaviour
 
     void ShowGameOverMenu()
     {
-        if (gameOverMenu != null)
-            gameOverMenu.SetActive(true);
+        string message = IsTutorial
+            ? tutorialCompleted
+                ? "<size=54><color=#6DFF9C>Tutorial completado</color></size>"
+                : "<size=54><color=#FF4D5E>Vuelve a intentarlo</color></size>"
+            : "<size=54><color=#FF4D5E>Game Over</color></size>\n" +
+            $"<size=26><color=#AAB6FF>{StageLabel}</color></size>\n" +
+            (reachedNewRecord ? "<size=28><color=#FFE27A><b>NUEVO RÉCORD</b></color></size>\n" : "") +
+            $"<size=24><color=#6DFF9C>Etapas superadas: {completedStages}</color>" +
+            (selectedGameMode == FlightMode.Pursuit ? " · " + GetObjectiveProgressText() : "") + "</size>\n" +
+            "<size=34>Obstáculos: <color=#FFFFFF>" + currentScore + "</color></size>\n" +
+            "<size=28>Récord: <color=#FFE27A>" + bestScore + "</color></size>\n" +
+            "<size=24>Tiempo: " + elapsedTime.ToString("F2") + "s</size>\n\n" +
+            (selectedControl == FlightControl.Keyboard ? "<size=22><color=#BFC7D8>Espacio o Enter para reiniciar</color></size>" : "");
 
-        SetAudioControlsVisible(false);
-
-        if (gameOverText != null)
-        {
-            gameOverText.gameObject.SetActive(true);
-            gameOverText.text = IsTutorial
-                ? tutorialCompleted
-                    ? "<size=54><color=#6DFF9C>Tutorial completado</color></size>"
-                    : "<size=54><color=#FF4D5E>Vuelve a intentarlo</color></size>"
-                : "<size=54><color=#FF4D5E>Game Over</color></size>\n" +
-                $"<size=26><color=#AAB6FF>{StageLabel}</color></size>\n" +
-                (reachedNewRecord ? "<size=28><color=#FFE27A><b>NUEVO RÉCORD</b></color></size>\n" : "") +
-                $"<size=24><color=#6DFF9C>Etapas superadas: {completedStages}</color>" +
-                (selectedGameMode == FlightMode.Pursuit ? " · " + GetObjectiveProgressText() : "") + "</size>\n" +
-                "<size=34>Obstáculos: <color=#FFFFFF>" + currentScore + "</color></size>\n" +
-                "<size=28>Récord: <color=#FFE27A>" + bestScore + "</color></size>\n" +
-                "<size=24>Tiempo: " + elapsedTime.ToString("F2") + "s</size>\n\n" +
-                (selectedControl == FlightControl.Keyboard ? "<size=22><color=#BFC7D8>Espacio o Enter para reiniciar</color></size>" : "");
-        }
-
-        if (resumeButton != null)
-            resumeButton.gameObject.SetActive(false);
-
-        if (restartButton != null)
-            restartButton.gameObject.SetActive(true);
-
-        if (exitButton != null)
-            exitButton.gameObject.SetActive(!IsTutorial);
-
-        if (mainMenuButton != null)
-            mainMenuButton.gameObject.SetActive(true);
-
-        StartMenuFade(1f);
+        menu.Show(message, false, !IsTutorial);
     }
 
     void ShowPauseMenu()
@@ -328,37 +301,16 @@ public class GameController : MonoBehaviour
         UpdateFlightButtons();
         RefreshFlightInstruction();
 
-        if (gameOverMenu != null)
-            gameOverMenu.SetActive(true);
+        string message =
+            "<size=54><color=#FFE27A>Pausa</color></size>\n" +
+            $"<size=26><color=#AAB6FF>{(IsTutorial ? "Tutorial" : StageLabel)}</color></size>\n\n" +
+            (IsTutorial ? "" : "<size=34>Obstáculos: <color=#FFFFFF>" + currentScore + "</color></size>\n") +
+            "<size=24>Objetivo: <color=#6DFF9C>" + GetObjectiveProgressText() + "</color></size>\n" +
+            (IsTutorial ? "" : "<size=28>Récord: <color=#FFE27A>" + bestScore + "</color></size>\n") +
+            "<size=24>Tiempo: " + elapsedTime.ToString("F2") + "s</size>\n\n" +
+            (selectedControl == FlightControl.Keyboard ? "<size=22><color=#BFC7D8>ESC para reanudar</color></size>" : "");
 
-        SetAudioControlsVisible(true);
-
-        if (gameOverText != null)
-        {
-            gameOverText.gameObject.SetActive(true);
-            gameOverText.text =
-                "<size=54><color=#FFE27A>Pausa</color></size>\n" +
-                $"<size=26><color=#AAB6FF>{(IsTutorial ? "Tutorial" : StageLabel)}</color></size>\n\n" +
-                (IsTutorial ? "" : "<size=34>Obstáculos: <color=#FFFFFF>" + currentScore + "</color></size>\n") +
-                "<size=24>Objetivo: <color=#6DFF9C>" + GetObjectiveProgressText() + "</color></size>\n" +
-                (IsTutorial ? "" : "<size=28>Récord: <color=#FFE27A>" + bestScore + "</color></size>\n") +
-                "<size=24>Tiempo: " + elapsedTime.ToString("F2") + "s</size>\n\n" +
-                (selectedControl == FlightControl.Keyboard ? "<size=22><color=#BFC7D8>ESC para reanudar</color></size>" : "");
-        }
-
-        if (resumeButton != null)
-            resumeButton.gameObject.SetActive(true);
-
-        if (restartButton != null)
-            restartButton.gameObject.SetActive(true);
-
-        if (exitButton != null)
-            exitButton.gameObject.SetActive(true);
-
-        if (mainMenuButton != null)
-            mainMenuButton.gameObject.SetActive(true);
-
-        StartMenuFade(1f);
+        menu.Show(message, true, true);
     }
 
     void ResumeGame()
@@ -370,7 +322,7 @@ public class GameController : MonoBehaviour
 
         Time.timeScale = 1f;
         isPaused = false;
-        StartMenuFade(0f);
+        menu.Hide();
         RefreshHud();
     }
 
@@ -711,7 +663,7 @@ public class GameController : MonoBehaviour
         text.rectTransform.anchorMax = Vector2.one;
         text.rectTransform.sizeDelta = Vector2.zero;
 
-        StyleMenuButton(button, label, new Color(0.08f, 0.13f, 0.2f, 0.92f));
+        MenuButtonStyle.Apply(button, label, new Color(0.08f, 0.13f, 0.2f, 0.92f));
         text.fontSize = flightButtonFontSize;
         RectTransform rect = (RectTransform)button.transform;
         rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.one;
@@ -1087,134 +1039,6 @@ public class GameController : MonoBehaviour
         scorePopupRoutine = null;
     }
 
-    // Volumen y silencio bajo los botones de pausa. Los controles asignados en el Inspector tienen prioridad.
-    private void CreateAudioControls()
-    {
-        audioControls = new GameObject("PauseAudioControls", typeof(RectTransform));
-        audioControls.transform.SetParent(gameOverMenu.transform, false);
-        PlaceInMenu((RectTransform)audioControls.transform, new Vector2(0f, -202f), new Vector2(580f, 32f));
-
-        Color accentColor = new Color(0.38f, 0.84f, 0.58f, 1f);
-
-        if (volumeSlider == null)
-        {
-            CreateAudioLabel(audioControls.transform, "VOLUMEN", new Vector2(-200f, 0f), 110f);
-
-            GameObject sliderObject = DefaultControls.CreateSlider(new DefaultControls.Resources());
-            sliderObject.transform.SetParent(audioControls.transform, false);
-            volumeSlider = sliderObject.GetComponent<Slider>();
-            PlaceInMenu((RectTransform)sliderObject.transform, new Vector2(-45f, 0f), new Vector2(190f, 22f));
-
-            Image background = sliderObject.transform.Find("Background").GetComponent<Image>();
-            background.color = new Color(0.16f, 0.22f, 0.32f, 1f);
-            volumeSlider.fillRect.GetComponent<Image>().color = accentColor;
-        }
-
-        if (muteToggle == null)
-        {
-            GameObject toggleObject = DefaultControls.CreateToggle(new DefaultControls.Resources());
-            toggleObject.transform.SetParent(audioControls.transform, false);
-            muteToggle = toggleObject.GetComponent<Toggle>();
-            PlaceInMenu((RectTransform)toggleObject.transform, new Vector2(230f, 0f), new Vector2(120f, 20f));
-            muteToggle.graphic.color = new Color(0.95f, 0.4f, 0.45f, 1f);
-            muteToggle.graphic.rectTransform.sizeDelta = new Vector2(12f, 12f);
-
-            toggleObject.transform.Find("Label").gameObject.SetActive(false);
-            TextMeshProUGUI label = CreateAudioLabel(toggleObject.transform, "Silenciar", new Vector2(14f, 0f), 90f);
-            label.raycastTarget = true;
-        }
-
-        volumeStatusLabel = CreateAudioLabel(audioControls.transform, "", new Vector2(105f, 0f), 100f);
-
-        // Sin navegación por teclado, para que las flechas no cambien el volumen sin querer.
-        Navigation noNavigation = new Navigation { mode = Navigation.Mode.None };
-        volumeSlider.navigation = noNavigation;
-        muteToggle.navigation = noNavigation;
-
-        volumeSlider.minValue = 0f;
-        volumeSlider.maxValue = 1f;
-        volumeSlider.onValueChanged.AddListener(GameAudioSettings.SetMasterVolume);
-        muteToggle.onValueChanged.AddListener(GameAudioSettings.SetMuted);
-        // Mover la barra quita el silencio.
-        volumeSlider.onValueChanged.AddListener(_ => muteToggle.isOn = false);
-        volumeSlider.onValueChanged.AddListener(_ => RefreshAudioStatus());
-        muteToggle.onValueChanged.AddListener(_ => RefreshAudioStatus());
-    }
-
-    private void RefreshAudioStatus()
-    {
-        volumeStatusLabel.text = GameAudioSettings.GetStatusText();
-        GameAudioSettings.ShowMutedState(volumeSlider, volumeStatusLabel);
-    }
-
-    private TextMeshProUGUI CreateAudioLabel(Transform parent, string content, Vector2 position, float width)
-    {
-        GameObject labelObject = new GameObject("Label " + content, typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
-        labelObject.transform.SetParent(parent, false);
-        TextMeshProUGUI label = labelObject.GetComponent<TextMeshProUGUI>();
-        label.text = content;
-        label.fontSize = 18f;
-        label.fontStyle = FontStyles.Bold;
-        label.alignment = TextAlignmentOptions.Left;
-        label.color = new Color(0.72f, 0.79f, 0.9f, 1f);
-        label.raycastTarget = false;
-        PlaceInMenu(label.rectTransform, position, new Vector2(width, 28f));
-        return label;
-    }
-
-    private void PlaceInMenu(RectTransform rect, Vector2 position, Vector2 size)
-    {
-        rect.anchorMin = new Vector2(0.5f, 0.5f);
-        rect.anchorMax = new Vector2(0.5f, 0.5f);
-        rect.pivot = new Vector2(0.5f, 0.5f);
-        rect.anchoredPosition = position;
-        rect.sizeDelta = size;
-    }
-
-    private void SetAudioControlsVisible(bool visible)
-    {
-        if (audioControls == null)
-        {
-            return;
-        }
-
-        if (visible)
-        {
-            volumeSlider.SetValueWithoutNotify(GameAudioSettings.GetMasterVolume());
-            muteToggle.SetIsOnWithoutNotify(GameAudioSettings.GetMuted());
-            RefreshAudioStatus();
-        }
-
-        audioControls.SetActive(visible);
-    }
-
-    private void RegisterButtonCallbacks()
-    {
-        if (restartButton != null)
-        {
-            restartButton.onClick.RemoveListener(RestartGame);
-            restartButton.onClick.AddListener(RestartGame);
-        }
-
-        if (exitButton != null)
-        {
-            exitButton.onClick.RemoveListener(ExitGame);
-            exitButton.onClick.AddListener(ExitGame);
-        }
-
-        if (resumeButton != null)
-        {
-            resumeButton.onClick.RemoveListener(ResumeGameFromButton);
-            resumeButton.onClick.AddListener(ResumeGameFromButton);
-        }
-
-        if (mainMenuButton != null)
-        {
-            mainMenuButton.onClick.RemoveListener(ReturnToMainMenu);
-            mainMenuButton.onClick.AddListener(ReturnToMainMenu);
-        }
-    }
-
     private void EnsureEnvironmentStyler()
     {
         if (FindAnyObjectByType<EnvironmentStyler>() != null)
@@ -1223,271 +1047,6 @@ public class GameController : MonoBehaviour
         }
 
         gameObject.AddComponent<EnvironmentStyler>();
-    }
-
-    private void SetupMenuCanvasGroup()
-    {
-        if (gameOverMenu == null)
-        {
-            return;
-        }
-
-        gameOverCanvasGroup = gameOverMenu.GetComponent<CanvasGroup>();
-        if (gameOverCanvasGroup == null)
-        {
-            gameOverCanvasGroup = gameOverMenu.AddComponent<CanvasGroup>();
-        }
-
-        gameOverCanvasGroup.alpha = 0f;
-        gameOverCanvasGroup.interactable = false;
-        gameOverCanvasGroup.blocksRaycasts = false;
-    }
-
-    private void ConfigureGameOverPresentation()
-    {
-        if (gameOverMenu == null)
-        {
-            return;
-        }
-
-        Image overlay = gameOverMenu.GetComponent<Image>();
-        if (overlay != null)
-        {
-            overlay.color = new Color(0.02f, 0.03f, 0.05f, 0.62f);
-        }
-
-        CreateOrUpdateGameOverCard();
-        EnsureMainMenuButton();
-        ConfigureMenuText();
-        ConfigureMenuButtons();
-        CreateAudioControls();
-    }
-
-    private void CreateOrUpdateGameOverCard()
-    {
-        Transform existingCard = gameOverMenu.transform.Find("GameOverCard");
-        if (existingCard != null)
-        {
-            gameOverCard = existingCard.GetComponent<Image>();
-        }
-
-        if (gameOverCard == null)
-        {
-            GameObject cardObject = new GameObject("GameOverCard", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
-            cardObject.transform.SetParent(gameOverMenu.transform, false);
-            cardObject.transform.SetAsFirstSibling();
-            gameOverCard = cardObject.GetComponent<Image>();
-        }
-
-        gameOverCard.color = new Color(0.035f, 0.045f, 0.065f, 0.9f);
-        gameOverCard.raycastTarget = false;
-
-        RectTransform cardRect = gameOverCard.rectTransform;
-        cardRect.anchorMin = new Vector2(0.5f, 0.5f);
-        cardRect.anchorMax = new Vector2(0.5f, 0.5f);
-        cardRect.pivot = new Vector2(0.5f, 0.5f);
-        cardRect.anchoredPosition = new Vector2(0f, -10f);
-        cardRect.sizeDelta = new Vector2(620f, 430f);
-    }
-
-    private void ConfigureMenuText()
-    {
-        if (gameOverText == null)
-        {
-            return;
-        }
-
-        gameOverText.alignment = TextAlignmentOptions.Center;
-        gameOverText.color = new Color(0.9f, 0.94f, 1f, 1f);
-        gameOverText.fontSize = 30f;
-        gameOverText.enableAutoSizing = true;
-        gameOverText.fontSizeMin = 18f;
-        gameOverText.fontSizeMax = 54f;
-        gameOverText.lineSpacing = 8f;
-        gameOverText.margin = new Vector4(24f, 12f, 24f, 12f);
-
-        RectTransform textRect = gameOverText.rectTransform;
-        textRect.anchorMin = new Vector2(0.5f, 0.5f);
-        textRect.anchorMax = new Vector2(0.5f, 0.5f);
-        textRect.pivot = new Vector2(0.5f, 0.5f);
-        textRect.anchoredPosition = new Vector2(0f, 35f);
-        textRect.sizeDelta = new Vector2(540f, 300f);
-    }
-
-    private void ConfigureMenuButtons()
-    {
-        Transform buttonContainer = null;
-
-        if (restartButton != null)
-        {
-            buttonContainer = restartButton.transform.parent;
-        }
-        else if (exitButton != null)
-        {
-            buttonContainer = exitButton.transform.parent;
-        }
-
-        RectTransform containerRect = buttonContainer as RectTransform;
-        if (containerRect != null)
-        {
-            containerRect.anchorMin = new Vector2(0.5f, 0.5f);
-            containerRect.anchorMax = new Vector2(0.5f, 0.5f);
-            containerRect.pivot = new Vector2(0.5f, 0.5f);
-            containerRect.anchoredPosition = new Vector2(0f, -150f);
-            containerRect.sizeDelta = new Vector2(580f, 58f);
-
-            HorizontalLayoutGroup layout = containerRect.GetComponent<HorizontalLayoutGroup>();
-            if (layout != null)
-            {
-                layout.padding = new RectOffset(0, 0, 0, 0);
-                layout.spacing = 14f;
-                layout.childAlignment = TextAnchor.MiddleCenter;
-                layout.childControlWidth = true;
-                layout.childControlHeight = true;
-                layout.childForceExpandWidth = true;
-                layout.childForceExpandHeight = true;
-            }
-        }
-
-        StyleMenuButton(resumeButton, "Reanudar", new Color(0.34f, 0.75f, 1f, 1f));
-        StyleMenuButton(restartButton, IsTutorial ? "Repetir" : "Reintentar", new Color(0.38f, 0.84f, 0.58f, 1f));
-        MatchButtonShape(mainMenuButton, restartButton);
-        StyleMenuButton(mainMenuButton, "Menú", new Color(0.55f, 0.65f, 0.82f, 1f));
-        StyleMenuButton(exitButton, "Salir", new Color(0.95f, 0.4f, 0.45f, 1f));
-    }
-
-    // El botón "Menú" se crea por código: toma la forma de otro botón para que no destaque.
-    private static void MatchButtonShape(Button button, Button reference)
-    {
-        if (button == null || reference == null ||
-            !button.TryGetComponent(out Image image) || !reference.TryGetComponent(out Image source))
-        {
-            return;
-        }
-
-        image.sprite = source.sprite;
-        image.type = source.type;
-        image.pixelsPerUnitMultiplier = source.pixelsPerUnitMultiplier;
-    }
-
-    private void EnsureMainMenuButton()
-    {
-        if (mainMenuButton != null)
-        {
-            return;
-        }
-
-        Transform buttonParent = restartButton != null ? restartButton.transform.parent : gameOverMenu.transform;
-        Transform existing = buttonParent.Find("MainMenuButton");
-        if (existing != null)
-        {
-            mainMenuButton = existing.GetComponent<Button>();
-            if (mainMenuButton != null)
-            {
-                return;
-            }
-        }
-
-        GameObject buttonObject = new GameObject("MainMenuButton", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Button), typeof(LayoutElement));
-        buttonObject.transform.SetParent(buttonParent, false);
-        mainMenuButton = buttonObject.GetComponent<Button>();
-
-        GameObject labelObject = new GameObject("Text", typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
-        labelObject.transform.SetParent(buttonObject.transform, false);
-        TextMeshProUGUI label = labelObject.GetComponent<TextMeshProUGUI>();
-        label.text = "Menu";
-        label.alignment = TextAlignmentOptions.Center;
-        label.fontSize = 22f;
-        label.fontStyle = FontStyles.Bold;
-        label.color = Color.white;
-
-        RectTransform labelRect = label.rectTransform;
-        labelRect.anchorMin = Vector2.zero;
-        labelRect.anchorMax = Vector2.one;
-        labelRect.offsetMin = Vector2.zero;
-        labelRect.offsetMax = Vector2.zero;
-
-        if (restartButton != null)
-        {
-            buttonObject.transform.SetSiblingIndex(restartButton.transform.GetSiblingIndex() + 1);
-        }
-
-        mainMenuButton.onClick.AddListener(ReturnToMainMenu);
-    }
-
-    private void StyleMenuButton(Button button, string label, Color color)
-    {
-        if (button == null)
-        {
-            return;
-        }
-
-        Image buttonImage = button.GetComponent<Image>();
-        if (buttonImage != null)
-        {
-            buttonImage.color = color;
-        }
-
-        ColorBlock colors = button.colors;
-        colors.normalColor = color;
-        colors.highlightedColor = Color.Lerp(color, Color.white, 0.18f);
-        colors.pressedColor = Color.Lerp(color, Color.black, 0.12f);
-        colors.selectedColor = colors.highlightedColor;
-        colors.disabledColor = new Color(color.r, color.g, color.b, 0.35f);
-        colors.fadeDuration = 0.08f;
-        button.colors = colors;
-
-        LayoutElement layoutElement = button.GetComponent<LayoutElement>();
-        if (layoutElement == null)
-        {
-            layoutElement = button.gameObject.AddComponent<LayoutElement>();
-        }
-
-        layoutElement.minWidth = 134f;
-        layoutElement.preferredWidth = 134f;
-        layoutElement.minHeight = 52f;
-        layoutElement.preferredHeight = 52f;
-
-        TextMeshProUGUI labelText = button.GetComponentInChildren<TextMeshProUGUI>(true);
-        if (labelText != null)
-        {
-            labelText.text = label;
-            labelText.color = Color.white;
-            labelText.fontSize = 22f;
-            labelText.fontStyle = FontStyles.Bold;
-            labelText.alignment = TextAlignmentOptions.Center;
-        }
-    }
-
-    private void HideMenus()
-    {
-        if (gameOverText != null)
-            gameOverText.gameObject.SetActive(false);
-
-        if (restartButton != null)
-            restartButton.gameObject.SetActive(false);
-
-        if (exitButton != null)
-            exitButton.gameObject.SetActive(false);
-
-        if (resumeButton != null)
-            resumeButton.gameObject.SetActive(false);
-
-        if (mainMenuButton != null)
-            mainMenuButton.gameObject.SetActive(false);
-
-        if (gameOverCanvasGroup != null)
-        {
-            gameOverCanvasGroup.alpha = 0f;
-            gameOverCanvasGroup.interactable = false;
-            gameOverCanvasGroup.blocksRaycasts = false;
-        }
-
-        if (gameOverMenu != null)
-            gameOverMenu.SetActive(false);
-
-        if (startMenu != null)
-            startMenu.SetActive(false);
     }
 
     private IEnumerator SceneIntroRoutine()
@@ -1504,54 +1063,6 @@ public class GameController : MonoBehaviour
 
         SetOverlayAlpha(0f);
         yield return CountdownToStart(IsTutorial ? 3 : 1);
-    }
-
-    private void StartMenuFade(float targetAlpha)
-    {
-        // Solo puede haber un fundido activo: uno anterior podría ocultar el menú recién abierto.
-        if (menuFadeRoutine != null)
-        {
-            StopCoroutine(menuFadeRoutine);
-        }
-
-        menuFadeRoutine = StartCoroutine(FadeMenuCanvas(targetAlpha));
-    }
-
-    private IEnumerator FadeMenuCanvas(float targetAlpha)
-    {
-        if (gameOverCanvasGroup == null)
-        {
-            if (targetAlpha <= 0f)
-            {
-                HideMenus();
-            }
-
-            yield break;
-        }
-
-        float initialAlpha = gameOverCanvasGroup.alpha;
-        float elapsed = 0f;
-
-        gameOverCanvasGroup.interactable = false;
-        gameOverCanvasGroup.blocksRaycasts = false;
-
-        while (elapsed < menuFadeDuration)
-        {
-            elapsed += Time.unscaledDeltaTime;
-            float progress = Mathf.Clamp01(elapsed / menuFadeDuration);
-            gameOverCanvasGroup.alpha = Mathf.Lerp(initialAlpha, targetAlpha, progress);
-            yield return null;
-        }
-
-        gameOverCanvasGroup.alpha = targetAlpha;
-        bool isVisible = targetAlpha > 0.95f;
-        gameOverCanvasGroup.interactable = isVisible;
-        gameOverCanvasGroup.blocksRaycasts = isVisible;
-
-        if (targetAlpha <= 0f)
-        {
-            HideMenus();
-        }
     }
 
     private void SetOverlayAlpha(float alpha)

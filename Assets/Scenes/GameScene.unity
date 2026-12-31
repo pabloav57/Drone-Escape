@@ -5513,6 +5513,7 @@ GameObject:
   - component: {fileID: 1812514863}
   - component: {fileID: 1812514865}
   - component: {fileID: 1812514866}
+  - component: {fileID: 1812514867}
   m_Layer: 0
   m_Name: GameController
   m_TagString: Untagged
@@ -5534,25 +5535,16 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   startMenu: {fileID: 2131738510}
   startText: {fileID: 478630946}
-  gameOverText: {fileID: 2057686036}
   timerText: {fileID: 162192422}
   scoreText: {fileID: 602000003}
   bestScoreText: {fileID: 602000013}
   gameModeText: {fileID: 602000023}
-  restartButton: {fileID: 2091299420}
-  exitButton: {fileID: 1365855227}
-  resumeButton: {fileID: 417411671}
-  mainMenuButton: {fileID: 0}
-  volumeSlider: {fileID: 0}
-  muteToggle: {fileID: 0}
-  gameOverMenu: {fileID: 2131738510}
   drone: {fileID: 1798818147}
   transitionOverlay: {fileID: 602000033}
   mainMenuSceneName: MainScene
   transitionDuration: 0.3
   countdownPopScale: 1.2
   countdownPulseSpeed: 8
-  menuFadeDuration: 0.25
   scorePopScale: 1.18
   scorePopDuration: 0.18
   hudLeftPanel: {fileID: 1478809235}
@@ -5688,6 +5680,27 @@ MonoBehaviour:
   gameOverClip: {fileID: 8300000, guid: 26a3221a3d2de0241b815ce7f96e3527, type: 3}
   gameStartVolume: 0.75
   gameOverVolume: 0.85
+--- !u!114 &1812514867
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1812514862}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3c2ed1914289e45448f50238c4e80788, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GameMenu
+  gameOverMenu: {fileID: 2131738510}
+  gameOverText: {fileID: 2057686036}
+  restartButton: {fileID: 2091299420}
+  resumeButton: {fileID: 417411671}
+  mainMenuButton: {fileID: 0}
+  exitButton: {fileID: 1365855227}
+  volumeSlider: {fileID: 0}
+  muteToggle: {fileID: 0}
+  menuFadeDuration: 0.25
 --- !u!1 &2051321129
 GameObject:
   m_ObjectHideFlags: 0

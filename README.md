@@ -59,7 +59,7 @@ Unity 6.7 LTS (`6000.7.1f1`).
 - `Drone` agrupa el movimiento y las colisiones en `DroneController`, las skins en `DroneSkinController`, la cámara en `CameraFollow` y el sonido en `MovementSoundController` y `SpaceSoundController`.
 - `Obstacles` agrupa la generación y el movimiento de los obstáculos en `ObstacleSpawner` y `ObstacleMovement`, y el comportamiento del perseguidor en `ErraticDroneMovement`.
 - `Environment` contiene `BuildingSpawner` y `FlightScenery` para los edificios, árboles y montañas, `EnvironmentStyler` para el cielo, la niebla, la iluminación y la pista, y `TerrainGenerator` para el terreno.
-- `UI` contiene el menú principal en `MainMenu`, el dron del menú en `MenuDroneShowcase` y las fichas de ajustes en `SettingsPanel.cs` y `SettingsPanel.Landscape.cs`. `GameMenu` muestra la ventana de pausa y "Game Over", con el aspecto de sus botones en `MenuButtonStyle`. En la partida, `GameHud` muestra los marcadores, el objetivo y las instrucciones, `HudEffects` anima los puntos, las etapas y el choque, y `FlightButtons` gestiona Pausa y Recentrar en pantalla.
+- `UI` contiene el menú principal en `MainMenu`, la elección de skin en `MenuSkinSelector`, el dron del menú en `MenuDroneShowcase` y las fichas de ajustes en `SettingsPanel.cs` y `SettingsPanel.Landscape.cs`. `GameMenu` muestra la ventana de pausa y "Game Over", con el aspecto de sus botones en `MenuButtonStyle`. En la partida, `GameHud` muestra los marcadores, el objetivo y las instrucciones, `HudEffects` anima los puntos, las etapas y el choque, y `FlightButtons` gestiona Pausa y Recentrar en pantalla.
 
 ## Instalación y Ejecución
 

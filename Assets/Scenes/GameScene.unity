@@ -5514,6 +5514,9 @@ GameObject:
   - component: {fileID: 1812514865}
   - component: {fileID: 1812514866}
   - component: {fileID: 1812514867}
+  - component: {fileID: 1812514868}
+  - component: {fileID: 1812514869}
+  - component: {fileID: 1812514870}
   m_Layer: 0
   m_Name: GameController
   m_TagString: Untagged
@@ -5535,23 +5538,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   startMenu: {fileID: 2131738510}
   startText: {fileID: 478630946}
-  timerText: {fileID: 162192422}
-  scoreText: {fileID: 602000003}
-  bestScoreText: {fileID: 602000013}
-  gameModeText: {fileID: 602000023}
   drone: {fileID: 1798818147}
   transitionOverlay: {fileID: 602000033}
   mainMenuSceneName: MainScene
   transitionDuration: 0.3
   countdownPopScale: 1.2
   countdownPulseSpeed: 8
-  scorePopScale: 1.18
-  scorePopDuration: 0.18
-  hudLeftPanel: {fileID: 1478809235}
-  objectiveText: {fileID: 676827619}
-  turboText: {fileID: 1142585036}
   editorPreview: {fileID: 5118395}
-  turboPanel: {fileID: 1762389102}
 --- !u!4 &1812514864
 Transform:
   m_ObjectHideFlags: 0
@@ -5701,6 +5694,55 @@ MonoBehaviour:
   volumeSlider: {fileID: 0}
   muteToggle: {fileID: 0}
   menuFadeDuration: 0.25
+--- !u!114 &1812514868
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1812514862}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 10421c651b518144689be16e98740a19, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GameHud
+  timerText: {fileID: 162192422}
+  scoreText: {fileID: 602000003}
+  bestScoreText: {fileID: 602000013}
+  gameModeText: {fileID: 602000023}
+  hudLeftPanel: {fileID: 1478809235}
+  objectiveText: {fileID: 676827619}
+  turboText: {fileID: 1142585036}
+  turboPanel: {fileID: 1762389102}
+--- !u!114 &1812514869
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1812514862}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0a2b7e4b30703b74c8289c0c32331092, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::HudEffects
+  scorePopScale: 1.18
+  scorePopDuration: 0.18
+--- !u!114 &1812514870
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1812514862}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: af350175f5e37f74a8592f8d6c3fc1e7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FlightButtons
+  flightButtonHeight: 84
+  flightButtonSpacing: 12
+  flightButtonFontSize: 26
 --- !u!1 &2051321129
 GameObject:
   m_ObjectHideFlags: 0

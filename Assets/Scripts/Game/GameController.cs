@@ -1,6 +1,7 @@
 using System.Collections;
 using TMPro;
 using UnityEngine;
+using UnityEngine.Events;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
@@ -22,18 +23,12 @@ public class GameController : MonoBehaviour
 
     public GameObject startMenu;
     public TextMeshProUGUI startText;
-    public TextMeshProUGUI timerText;
-    public TextMeshProUGUI scoreText;
-    public TextMeshProUGUI bestScoreText;
-    public TextMeshProUGUI gameModeText;
     public Transform drone;
     public Image transitionOverlay;
     public string mainMenuSceneName = "MainScene";
     public float transitionDuration = 0.3f;
     public float countdownPopScale = 1.2f;
     public float countdownPulseSpeed = 8f;
-    public float scorePopScale = 1.18f;
-    public float scorePopDuration = 0.18f;
 
     private float elapsedTime;
     private bool isGameOver;
@@ -50,26 +45,8 @@ public class GameController : MonoBehaviour
     private PursuitPhase pursuitPhase;
     private float pursuitRemainingTime;
     private int pursuitEscapes;
-    [SerializeField] private Image hudLeftPanel;
-    private Image impactFlashImage;
-    private TextMeshProUGUI scorePopupText;
-    private TextMeshProUGUI recordPopupText;
-    [SerializeField] private TextMeshProUGUI objectiveText;
-    private TextMeshProUGUI objectivePopupText;
-    private CanvasGroup objectiveBanner;
-    [SerializeField] private TextMeshProUGUI turboText;
-    [SerializeField] private GameObject turboPanel;
-    [Header("Botones táctiles (Pausa y Recentrar)")]
-    [SerializeField] private float flightButtonHeight = 84f;
-    [SerializeField] private float flightButtonSpacing = 12f;
-    [SerializeField] private float flightButtonFontSize = 26f;
     private DroneController pilot;
-    private TextMeshProUGUI flightInstructionText;
-    private Button pauseButton;
-    private Button recenterButton;
     private Vector3 startTextBaseScale = Vector3.one;
-    private Vector3 scoreTextBaseScale = Vector3.one;
-    private Vector3 bestScoreTextBaseScale = Vector3.one;
     private bool reachedNewRecord;
     private bool tutorialCompleted;
     private int completedStages;
@@ -86,12 +63,11 @@ public class GameController : MonoBehaviour
     private float objectiveTimeTarget;
     private string objectiveTitle;
     private string objectiveHeader;
-    private Coroutine scorePulseRoutine;
-    private Coroutine scorePopupRoutine;
-    private Coroutine impactFlashRoutine;
-    private Coroutine objectivePopupRoutine;
     private GameAudio gameAudio;
     private GameMenu menu;
+    private GameHud hud;
+    private HudEffects effects;
+    private FlightButtons flightButtons;
 
     public int CurrentScore => currentScore;
     public bool IsPlaying => !isGameOver && !isPaused && !isTransitioning;
@@ -123,6 +99,21 @@ public class GameController : MonoBehaviour
             menu = gameObject.AddComponent<GameMenu>();
         }
 
+        if (!TryGetComponent(out hud))
+        {
+            hud = gameObject.AddComponent<GameHud>();
+        }
+
+        if (!TryGetComponent(out effects))
+        {
+            effects = gameObject.AddComponent<HudEffects>();
+        }
+
+        if (!TryGetComponent(out flightButtons))
+        {
+            flightButtons = gameObject.AddComponent<FlightButtons>();
+        }
+
         EnsureEnvironmentStyler();
         selectedDifficulty = RunSettings.Difficulty;
         selectedGameMode = RunSettings.Mode;
@@ -152,16 +143,6 @@ public class GameController : MonoBehaviour
             startTextBaseScale = startText.transform.localScale;
         }
 
-        if (scoreText != null)
-        {
-            scoreTextBaseScale = scoreText.transform.localScale;
-        }
-
-        if (bestScoreText != null)
-        {
-            bestScoreTextBaseScale = bestScoreText.transform.localScale;
-        }
-
         Time.timeScale = 0f;
         StartCoroutine(quickRestart ? CountdownToStart(1) : SceneIntroRoutine());
     }
@@ -189,26 +170,13 @@ public class GameController : MonoBehaviour
         }
 
         AnimateCountdown();
-        UpdateFlightButtons();
+        flightButtons.Refresh(IsPlaying);
     }
 
     void LateUpdate()
     {
-        if (turboText == null || turboPanel == null)
-        {
-            return;
-        }
-
         bool visible = IsPlaying && pilot != null && selectedControl == FlightControl.Keyboard && Keyboard.current != null;
-        if (turboPanel.activeSelf != visible)
-        {
-            turboPanel.SetActive(visible);
-        }
-
-        if (visible)
-        {
-            turboText.text = pilot.TurboActive ? "<color=#6DFF9C>TURBO ACTIVO</color>" : "ESPACIO  ·  TURBO";
-        }
+        hud.ShowTurbo(visible, visible && pilot.TurboActive);
     }
 
     IEnumerator CountdownToStart(int seconds)
@@ -270,7 +238,7 @@ public class GameController : MonoBehaviour
         }
 
         Time.timeScale = 0f;
-        UpdateFlightButtons();
+        flightButtons.Refresh(IsPlaying);
         RefreshFlightInstruction();
         ShowGameOverMenu();
     }
@@ -298,7 +266,7 @@ public class GameController : MonoBehaviour
     {
         Time.timeScale = 0f;
         isPaused = true;
-        UpdateFlightButtons();
+        flightButtons.Refresh(IsPlaying);
         RefreshFlightInstruction();
 
         string message =
@@ -385,14 +353,7 @@ public class GameController : MonoBehaviour
 
     public void PlayImpactFeedback(Vector3 worldPosition)
     {
-        CreateImpactParticles(worldPosition);
-
-        if (impactFlashRoutine != null)
-        {
-            StopCoroutine(impactFlashRoutine);
-        }
-
-        impactFlashRoutine = StartCoroutine(ImpactFlashRoutine());
+        effects.PlayImpact(worldPosition);
     }
 
     internal void SetPursuitStatus(PursuitPhase phase, float remainingTime)
@@ -412,200 +373,40 @@ public class GameController : MonoBehaviour
 
     private void RefreshHud()
     {
-        if (timerText != null)
-        {
-            timerText.text = "<size=18><color=#AEB8C8>TIEMPO</color></size>\n<size=30><b>" + elapsedTime.ToString("F1") + "s</b></size>";
-        }
-
-        if (scoreText != null)
-        {
-            scoreText.text = "<size=18><color=#AEB8C8>OBSTÁCULOS</color></size>\n<size=34><b>" + currentScore + "</b></size>";
-        }
-
-        if (bestScoreText != null)
-        {
-            bestScoreText.text = "<size=18><color=#AEB8C8>RÉCORD</color></size>\n<size=26><color=#FFE27A><b>" + bestScore + "</b></color></size>";
-        }
-
-        if (gameModeText != null)
-        {
-            string mode = RunSettings.ModeNames[(int)selectedGameMode];
-            string status = "";
-            if (selectedGameMode == FlightMode.Pursuit)
-            {
-                int seconds = Mathf.CeilToInt(pursuitRemainingTime);
-                status = pursuitPhase switch
-                {
-                    PursuitPhase.Warning => $"\n<size=20><color=#FFE27A>Embestida en {seconds} s</color></size>",
-                    PursuitPhase.Active => $"\n<size=20><color=#FF6475>En persecución · {seconds} s</color></size>",
-                    PursuitPhase.Respite => $"\n<size=20><color=#6DFF9C>Tregua · {seconds} s</color></size>",
-                    _ => ""
-                };
-            }
-
-            gameModeText.text = "<size=18><color=#AEB8C8>MODO</color></size>\n<size=24><b>" + mode + "</b></size>" + status;
-        }
-
+        hud.ShowStats(elapsedTime, currentScore, bestScore);
+        hud.ShowMode(RunSettings.ModeNames[(int)selectedGameMode],
+            selectedGameMode == FlightMode.Pursuit ? pursuitPhase : default, pursuitRemainingTime);
         RefreshFlightInstruction();
         RefreshObjectiveHud();
     }
 
     private void ConfigureHudPresentation()
     {
-        Canvas parentCanvas = FindAnyObjectByType<Canvas>();
-        Transform hudParent = parentCanvas != null ? parentCanvas.transform : transform;
-        if (RunSettings.UseMobileLayout && parentCanvas != null && parentCanvas.TryGetComponent(out CanvasScaler mobileScaler))
+        hud.Initialize(IsTutorial);
+        if (!IsTutorial)
         {
-            mobileScaler.referenceResolution = new Vector2(1080f, 720f);
-            mobileScaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
+            effects.CreatePopups(hud);
         }
 
-        if (IsTutorial)
+        hud.CreateFlightInstruction();
+        if (RunSettings.TouchAvailable || selectedControl == FlightControl.Gyroscope)
         {
-            hudLeftPanel.rectTransform.sizeDelta = new Vector2(230f, 86f);
-            gameModeText.rectTransform.anchoredPosition = scoreText.rectTransform.anchoredPosition;
-            scoreText?.gameObject.SetActive(false);
-            bestScoreText?.gameObject.SetActive(false);
-        }
-        else
-        {
-            CreateScorePopupText(hudParent);
-            CreateRecordPopupText(hudParent);
-            CreateObjectivePopupText(hudParent);
-        }
-        CreateFlightInstruction(hudParent);
-        ConfigureFlightButtons(hudParent);
-        CreateImpactFlashImage(hudParent);
-    }
+            UnityAction recenter = null;
+            if (selectedControl == FlightControl.Gyroscope && pilot != null)
+            {
+                recenter = pilot.RecenterGyroscope;
+            }
 
-    private void CreateScorePopupText(Transform parent)
-    {
-        if (scorePopupText != null || scoreText == null)
-        {
-            return;
+            RectTransform timeFallback = hud.TimerText != null ? hud.TimerText.rectTransform : null;
+            flightButtons.Initialize(hud.Root, hud.Font, timeFallback, TogglePause, recenter);
+            flightButtons.Refresh(IsPlaying);
         }
 
-        GameObject popupObject = new GameObject("ScorePopupText", typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
-        popupObject.transform.SetParent(parent, false);
-        scorePopupText = popupObject.GetComponent<TextMeshProUGUI>();
-        scorePopupText.text = "";
-        scorePopupText.font = scoreText.font;
-        scorePopupText.fontSize = 28f;
-        scorePopupText.fontStyle = FontStyles.Bold;
-        scorePopupText.alignment = TextAlignmentOptions.TopLeft;
-        scorePopupText.color = new Color(0.45f, 1f, 0.68f, 0f);
-        scorePopupText.raycastTarget = false;
-
-        RectTransform rect = scorePopupText.rectTransform;
-        rect.anchorMin = new Vector2(0f, 1f);
-        rect.anchorMax = new Vector2(0f, 1f);
-        rect.pivot = new Vector2(0f, 1f);
-        rect.anchoredPosition = new Vector2(154f, -38f);
-        rect.sizeDelta = new Vector2(150f, 42f);
-    }
-
-    private void CreateRecordPopupText(Transform parent)
-    {
-        if (recordPopupText != null || bestScoreText == null)
-        {
-            return;
-        }
-
-        GameObject popupObject = new GameObject("RecordPopupText", typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
-        popupObject.transform.SetParent(parent, false);
-        recordPopupText = popupObject.GetComponent<TextMeshProUGUI>();
-        recordPopupText.text = "";
-        recordPopupText.font = bestScoreText.font;
-        recordPopupText.fontSize = 24f;
-        recordPopupText.fontStyle = FontStyles.Bold;
-        recordPopupText.alignment = TextAlignmentOptions.Center;
-        recordPopupText.color = new Color(1f, 0.88f, 0.28f, 0f);
-        recordPopupText.raycastTarget = false;
-
-        RectTransform rect = recordPopupText.rectTransform;
-        rect.anchorMin = new Vector2(0.5f, 1f);
-        rect.anchorMax = new Vector2(0.5f, 1f);
-        rect.pivot = new Vector2(0.5f, 1f);
-        rect.anchoredPosition = new Vector2(0f, -92f);
-        rect.sizeDelta = new Vector2(360f, 48f);
-    }
-
-    private void CreateObjectivePopupText(Transform parent)
-    {
-        if (objectivePopupText != null)
-        {
-            return;
-        }
-
-        GameObject banner = new GameObject("ObjectiveBanner", typeof(RectTransform), typeof(Image), typeof(CanvasGroup));
-        banner.transform.SetParent(parent, false);
-        objectiveBanner = banner.GetComponent<CanvasGroup>();
-        objectiveBanner.alpha = 0f;
-        objectiveBanner.blocksRaycasts = false;
-        Image backdrop = banner.GetComponent<Image>();
-        backdrop.color = new Color(0.04f, 0.08f, 0.13f, 0.88f);
-        RectTransform rect = backdrop.rectTransform;
-        rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 1f);
-        rect.sizeDelta = new Vector2(420f, 56f);
-
-        GameObject popupObject = new GameObject("ObjectivePopupText", typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
-        popupObject.transform.SetParent(banner.transform, false);
-        objectivePopupText = popupObject.GetComponent<TextMeshProUGUI>();
-        objectivePopupText.text = "";
-        objectivePopupText.font = objectiveText != null ? objectiveText.font : null;
-        objectivePopupText.fontSize = 34f;
-        objectivePopupText.fontStyle = FontStyles.Bold;
-        objectivePopupText.alignment = TextAlignmentOptions.Center;
-        objectivePopupText.color = new Color(0.42f, 1f, 0.62f);
-        objectivePopupText.raycastTarget = false;
-
-        objectivePopupText.rectTransform.sizeDelta = rect.sizeDelta;
-    }
-
-    private void CreateImpactFlashImage(Transform parent)
-    {
-        if (impactFlashImage != null)
-        {
-            return;
-        }
-
-        GameObject flashObject = new GameObject("ImpactFlash", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
-        flashObject.transform.SetParent(parent, false);
-        flashObject.transform.SetAsLastSibling();
-        impactFlashImage = flashObject.GetComponent<Image>();
-        impactFlashImage.color = new Color(1f, 0.05f, 0.05f, 0f);
-        impactFlashImage.raycastTarget = false;
-
-        RectTransform rect = impactFlashImage.rectTransform;
-        rect.anchorMin = Vector2.zero;
-        rect.anchorMax = Vector2.one;
-        rect.offsetMin = Vector2.zero;
-        rect.offsetMax = Vector2.zero;
-    }
-
-    private void CreateFlightInstruction(Transform parent)
-    {
-        GameObject instruction = new GameObject("FlightInstruction", typeof(RectTransform), typeof(TextMeshProUGUI));
-        instruction.transform.SetParent(parent, false);
-        flightInstructionText = instruction.GetComponent<TextMeshProUGUI>();
-        flightInstructionText.font = objectiveText.font;
-        flightInstructionText.fontSize = 28f;
-        flightInstructionText.fontStyle = FontStyles.Bold;
-        flightInstructionText.alignment = TextAlignmentOptions.Center;
-        flightInstructionText.raycastTarget = false;
-
-        RectTransform rect = flightInstructionText.rectTransform;
-        rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.73f);
-        rect.sizeDelta = new Vector2(620f, 64f);
+        effects.CreateImpactFlash(hud.Root);
     }
 
     private void RefreshFlightInstruction()
     {
-        if (flightInstructionText == null)
-        {
-            return;
-        }
-
         string instruction = "";
         if (IsPlaying && IsTutorial)
         {
@@ -622,101 +423,12 @@ public class GameController : MonoBehaviour
             instruction = "<color=#FFE27A>¡Embestida! Cambia de trayectoria.</color>";
         }
 
-        if (flightInstructionText.text != instruction)
-        {
-            flightInstructionText.text = instruction;
-        }
-    }
-
-    private void ConfigureFlightButtons(Transform parent)
-    {
-        if (!RunSettings.TouchAvailable && selectedControl != FlightControl.Gyroscope)
-        {
-            return;
-        }
-
-        pauseButton = CreateFlightButton(parent, "PauseFlight", "Pausa");
-        pauseButton.onClick.AddListener(TogglePause);
-        if (selectedControl == FlightControl.Gyroscope && pilot != null)
-        {
-            recenterButton = CreateFlightButton(parent, "RecenterGyroscope", "Recentrar");
-            recenterButton.onClick.AddListener(pilot.RecenterGyroscope);
-        }
-
-        UpdateFlightButtons();
-    }
-
-    private Button CreateFlightButton(Transform parent, string objectName, string label)
-    {
-        GameObject buttonObject = new GameObject(objectName, typeof(RectTransform), typeof(Image), typeof(Button));
-        buttonObject.transform.SetParent(parent, false);
-        Button button = buttonObject.GetComponent<Button>();
-        button.targetGraphic = buttonObject.GetComponent<Image>();
-        button.navigation = new Navigation { mode = Navigation.Mode.None };
-
-        GameObject textObject = new GameObject("Label", typeof(RectTransform), typeof(TextMeshProUGUI));
-        textObject.transform.SetParent(buttonObject.transform, false);
-        TextMeshProUGUI text = textObject.GetComponent<TextMeshProUGUI>();
-        text.font = objectiveText.font;
-        text.raycastTarget = false;
-        text.rectTransform.anchorMin = Vector2.zero;
-        text.rectTransform.anchorMax = Vector2.one;
-        text.rectTransform.sizeDelta = Vector2.zero;
-
-        MenuButtonStyle.Apply(button, label, new Color(0.08f, 0.13f, 0.2f, 0.92f));
-        text.fontSize = flightButtonFontSize;
-        RectTransform rect = (RectTransform)button.transform;
-        rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.one;
-        return button;
-    }
-
-    // Se colocan bajo el panel del tiempo, con su mismo ancho y dentro de la zona segura.
-    // Se recalcula en cada fotograma por si cambia el tamaño de la pantalla o se gira el móvil.
-    private void UpdateFlightButtons()
-    {
-        if (pauseButton == null)
-        {
-            return;
-        }
-
-        Canvas canvas = pauseButton.GetComponentInParent<Canvas>();
-        RectTransform timePanel = canvas.transform.Find("HudRightPanel") as RectTransform;
-        if (timePanel == null)
-        {
-            timePanel = timerText.rectTransform;
-        }
-
-        float scale = canvas.scaleFactor;
-        Rect area = Screen.safeArea;
-
-        float sideMargin = -timePanel.anchoredPosition.x;
-        float right = (Screen.width - area.xMax) / scale + sideMargin;
-        float panelBottom = timePanel.rect.height - timePanel.anchoredPosition.y;
-        float top = Mathf.Max(panelBottom, (Screen.height - area.yMax) / scale) + flightButtonSpacing;
-        Vector2 size = new Vector2(timePanel.rect.width, flightButtonHeight);
-
-        PositionFlightButton(pauseButton, new Vector2(-right, -top), size);
-        PositionFlightButton(recenterButton, new Vector2(-right, -(top + flightButtonHeight + flightButtonSpacing)), size);
-    }
-
-    private void PositionFlightButton(Button button, Vector2 position, Vector2 size)
-    {
-        if (button == null)
-        {
-            return;
-        }
-
-        button.gameObject.SetActive(IsPlaying);
-        RectTransform rect = (RectTransform)button.transform;
-        rect.anchoredPosition = position;
-        rect.sizeDelta = size;
+        hud.ShowInstruction(instruction);
     }
 
     public bool IsFlightButtonUnder(Vector2 position)
     {
-        return IsPlaying && pauseButton != null &&
-            (RectTransformUtility.RectangleContainsScreenPoint((RectTransform)pauseButton.transform, position) ||
-             (recenterButton != null && RectTransformUtility.RectangleContainsScreenPoint((RectTransform)recenterButton.transform, position)));
+        return IsPlaying && flightButtons.Contains(position);
     }
 
     private void ConfigureRunObjective()
@@ -753,14 +465,8 @@ public class GameController : MonoBehaviour
 
     private void RefreshObjectiveHud()
     {
-        if (objectiveText == null)
-        {
-            return;
-        }
-
         string progress = tutorialCompleted ? "COMPLETADO" : GetObjectiveProgressText();
-        objectiveText.text = $"<size=16><color=#AEB8C8>{objectiveHeader}</color></size>\n" +
-                             $"<color=#AAB6FF>{objectiveTitle} - {progress}</color>";
+        hud.ShowObjective(objectiveHeader, objectiveTitle, progress);
     }
 
     private string GetObjectiveProgressText()
@@ -809,234 +515,13 @@ public class GameController : MonoBehaviour
         pursuitEscapes = 0;
         ConfigureRunObjective();
         RefreshObjectiveHud();
-        ShowObjectiveCompletedPopup();
-    }
-
-    private void ShowObjectiveCompletedPopup()
-    {
-        if (objectivePopupText == null)
-        {
-            return;
-        }
-
-        if (objectivePopupRoutine != null)
-        {
-            StopCoroutine(objectivePopupRoutine);
-        }
-
-        objectivePopupRoutine = StartCoroutine(ObjectivePopupRoutine());
-    }
-
-    private IEnumerator ObjectivePopupRoutine()
-    {
-        objectivePopupText.text = $"¡Etapa {completedStages} superada!";
-        RectTransform rect = (RectTransform)objectiveBanner.transform;
-        Vector2 startPosition = new Vector2(0f, -180f);
-        Vector2 endPosition = new Vector2(0f, -160f);
-        float duration = 1.4f;
-        float elapsed = 0f;
-
-        while (elapsed < duration && IsPlaying)
-        {
-            elapsed += Time.deltaTime;
-            float progress = Mathf.Clamp01(elapsed / duration);
-            rect.anchoredPosition = Vector2.Lerp(startPosition, endPosition, progress);
-            objectiveBanner.alpha = 1f - Mathf.InverseLerp(0.7f, 1f, progress);
-            yield return null;
-        }
-
-        objectiveBanner.alpha = 0f;
-        objectivePopupRoutine = null;
-    }
-
-    private IEnumerator ImpactFlashRoutine()
-    {
-        if (impactFlashImage == null)
-        {
-            yield break;
-        }
-
-        float duration = 0.28f;
-        float elapsed = 0f;
-
-        while (elapsed < duration)
-        {
-            elapsed += Time.unscaledDeltaTime;
-            float progress = Mathf.Clamp01(elapsed / duration);
-            Color color = impactFlashImage.color;
-            color.a = Mathf.Lerp(0.32f, 0f, Mathf.SmoothStep(0f, 1f, progress));
-            impactFlashImage.color = color;
-            yield return null;
-        }
-
-        Color clear = impactFlashImage.color;
-        clear.a = 0f;
-        impactFlashImage.color = clear;
-        impactFlashRoutine = null;
-    }
-
-    private void CreateImpactParticles(Vector3 worldPosition)
-    {
-        GameObject particlesObject = new GameObject("DroneImpactParticles");
-        particlesObject.transform.position = worldPosition;
-
-        ParticleSystem particles = particlesObject.AddComponent<ParticleSystem>();
-        particles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-        ParticleSystem.MainModule main = particles.main;
-        main.playOnAwake = false;
-        main.duration = 0.45f;
-        main.loop = false;
-        main.startLifetime = new ParticleSystem.MinMaxCurve(0.18f, 0.42f);
-        main.startSpeed = new ParticleSystem.MinMaxCurve(4f, 9f);
-        main.startSize = new ParticleSystem.MinMaxCurve(0.06f, 0.18f);
-        main.startColor = new ParticleSystem.MinMaxGradient(new Color(1f, 0.35f, 0.15f, 1f), new Color(0.45f, 0.9f, 1f, 1f));
-        main.simulationSpace = ParticleSystemSimulationSpace.World;
-
-        ParticleSystem.EmissionModule emission = particles.emission;
-        emission.rateOverTime = 0f;
-        emission.SetBursts(new[] { new ParticleSystem.Burst(0f, 42) });
-
-        ParticleSystem.ShapeModule shape = particles.shape;
-        shape.shapeType = ParticleSystemShapeType.Sphere;
-        shape.radius = 0.35f;
-
-        ParticleSystem.VelocityOverLifetimeModule velocity = particles.velocityOverLifetime;
-        velocity.enabled = true;
-        velocity.space = ParticleSystemSimulationSpace.Local;
-        velocity.x = new ParticleSystem.MinMaxCurve(-2.5f, 2.5f);
-        velocity.y = new ParticleSystem.MinMaxCurve(-1.5f, 2.5f);
-        velocity.z = new ParticleSystem.MinMaxCurve(-2.5f, 1.5f);
-
-        ParticleSystem.ColorOverLifetimeModule color = particles.colorOverLifetime;
-        color.enabled = true;
-        Gradient gradient = new Gradient();
-        gradient.SetKeys(
-            new[]
-            {
-                new GradientColorKey(new Color(1f, 0.38f, 0.14f), 0f),
-                new GradientColorKey(new Color(0.48f, 0.9f, 1f), 1f)
-            },
-            new[]
-            {
-                new GradientAlphaKey(1f, 0f),
-                new GradientAlphaKey(0f, 1f)
-            });
-        color.color = gradient;
-
-        particles.Play();
-        Destroy(particlesObject, 1.2f);
+        effects.ShowObjectiveCompleted(completedStages);
     }
 
     private void PlayScoreFeedback(int amount, bool isNewRecord)
     {
-        if (scorePulseRoutine != null)
-        {
-            StopCoroutine(scorePulseRoutine);
-        }
-
-        scorePulseRoutine = StartCoroutine(ScorePulseRoutine(isNewRecord));
-
-        if (scorePopupText != null)
-        {
-            if (scorePopupRoutine != null)
-            {
-                StopCoroutine(scorePopupRoutine);
-            }
-
-            scorePopupRoutine = StartCoroutine(ScorePopupRoutine(amount, isNewRecord));
-        }
-
+        effects.PlayScore(amount, isNewRecord);
         gameAudio.PlayScore(isNewRecord);
-    }
-
-    private IEnumerator ScorePulseRoutine(bool isNewRecord)
-    {
-        if (scoreText == null)
-        {
-            yield break;
-        }
-
-        float elapsed = 0f;
-        while (elapsed < scorePopDuration)
-        {
-            elapsed += Time.unscaledDeltaTime;
-            float progress = Mathf.Clamp01(elapsed / scorePopDuration);
-            float scale = Mathf.Lerp(scorePopScale, 1f, progress);
-            scoreText.transform.localScale = scoreTextBaseScale * scale;
-            yield return null;
-        }
-
-        scoreText.transform.localScale = scoreTextBaseScale;
-
-        if (isNewRecord && bestScoreText != null)
-        {
-            float recordElapsed = 0f;
-            while (recordElapsed < 0.24f)
-            {
-                recordElapsed += Time.unscaledDeltaTime;
-                float progress = Mathf.Clamp01(recordElapsed / 0.24f);
-                float scale = 1f + Mathf.Sin(progress * Mathf.PI) * 0.18f;
-                bestScoreText.transform.localScale = bestScoreTextBaseScale * scale;
-                yield return null;
-            }
-
-            bestScoreText.transform.localScale = bestScoreTextBaseScale;
-        }
-
-        scorePulseRoutine = null;
-    }
-
-    private IEnumerator ScorePopupRoutine(int amount, bool isNewRecord)
-    {
-        scorePopupText.text = "+" + amount;
-        scorePopupText.color = isNewRecord ? new Color(1f, 0.88f, 0.28f, 1f) : new Color(0.45f, 1f, 0.68f, 1f);
-
-        if (recordPopupText != null && isNewRecord)
-        {
-            recordPopupText.text = "NUEVO RÉCORD";
-        }
-
-        RectTransform rect = scorePopupText.rectTransform;
-        Vector2 startPosition = new Vector2(154f, -38f);
-        Vector2 endPosition = startPosition + new Vector2(0f, 28f);
-        float duration = isNewRecord ? 0.72f : 0.45f;
-        float elapsed = 0f;
-
-        while (elapsed < duration)
-        {
-            elapsed += Time.unscaledDeltaTime;
-            float progress = Mathf.Clamp01(elapsed / duration);
-            float fadeProgress = Mathf.SmoothStep(0f, 1f, progress);
-            rect.anchoredPosition = Vector2.Lerp(startPosition, endPosition, progress);
-            Color color = scorePopupText.color;
-            color.a = Mathf.Lerp(1f, 0f, fadeProgress);
-            scorePopupText.color = color;
-
-            if (recordPopupText != null && isNewRecord)
-            {
-                Color recordColor = recordPopupText.color;
-                recordColor.a = progress < 0.72f ? 1f : Mathf.Lerp(1f, 0f, (progress - 0.72f) / 0.28f);
-                recordPopupText.color = recordColor;
-                float scale = 1f + Mathf.Sin(progress * Mathf.PI) * 0.08f;
-                recordPopupText.transform.localScale = Vector3.one * scale;
-            }
-
-            yield return null;
-        }
-
-        scorePopupText.text = "";
-        rect.anchoredPosition = startPosition;
-
-        if (recordPopupText != null)
-        {
-            recordPopupText.text = "";
-            recordPopupText.transform.localScale = Vector3.one;
-            Color recordColor = recordPopupText.color;
-            recordColor.a = 0f;
-            recordPopupText.color = recordColor;
-        }
-
-        scorePopupRoutine = null;
     }
 
     private void EnsureEnvironmentStyler()

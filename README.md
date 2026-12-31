@@ -55,7 +55,7 @@ Unity 6.7 LTS (`6000.7.1f1`).
 ### Scripts (`Assets/Scripts`)
 
 - `Core` reúne las preferencias de partida y los récords en `RunSettings`, el sonido en `GameAudioSettings`, la imagen en `DisplaySettings` y el paisaje en `SkySettings`. También contiene los tipos `FlightMode`, `FlightControl`, `FlightRegion`, `PursuitPhase` y `SkyMode`.
-- `Game` contiene `GameController`, que gestiona la partida, las etapas, los objetivos, la puntuación y los menús de vuelo.
+- `Game` contiene `GameController`, que gestiona la partida, las etapas, los objetivos, la puntuación y los menús de vuelo, y `GameAudio` reproduce los sonidos de la partida.
 - `Drone` agrupa el movimiento y las colisiones en `DroneController`, las skins en `DroneSkinController`, la cámara en `CameraFollow` y el sonido en `MovementSoundController` y `SpaceSoundController`.
 - `Obstacles` agrupa la generación y el movimiento de los obstáculos en `ObstacleSpawner` y `ObstacleMovement`, y el comportamiento del perseguidor en `ErraticDroneMovement`.
 - `Environment` contiene `BuildingSpawner` y `FlightScenery` para los edificios, árboles y montañas, `EnvironmentStyler` para el cielo, la niebla, la iluminación y la pista, y `TerrainGenerator` para el terreno.

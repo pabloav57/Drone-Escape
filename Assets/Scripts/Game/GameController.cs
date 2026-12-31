@@ -43,10 +43,6 @@ public class GameController : MonoBehaviour
     public float menuFadeDuration = 0.25f;
     public float scorePopScale = 1.18f;
     public float scorePopDuration = 0.18f;
-    public AudioClip gameStartClip;
-    public AudioClip gameOverClip;
-    [Range(0f, 1f)] public float gameStartVolume = 0.75f;
-    [Range(0f, 1f)] public float gameOverVolume = 0.85f;
 
     private float elapsedTime;
     private bool isGameOver;
@@ -108,9 +104,7 @@ public class GameController : MonoBehaviour
     private Coroutine impactFlashRoutine;
     private Coroutine objectivePopupRoutine;
     private Coroutine menuFadeRoutine;
-    private AudioSource feedbackAudioSource;
-    private AudioClip scoreBlipClip;
-    private AudioClip recordBlipClip;
+    private GameAudio gameAudio;
 
     public int CurrentScore => currentScore;
     public bool IsPlaying => !isGameOver && !isPaused && !isTransitioning;
@@ -127,17 +121,16 @@ public class GameController : MonoBehaviour
             editorPreview.SetActive(false);
         }
     }
-
-    private void OnValidate()
-    {
-        AutoAssignFeedbackClips();
-    }
 #endif
 
     void Start()
     {
         GameAudioSettings.Apply();
-        AutoAssignFeedbackClips();
+        if (!TryGetComponent(out gameAudio))
+        {
+            gameAudio = gameObject.AddComponent<GameAudio>();
+        }
+
         EnsureEnvironmentStyler();
         selectedDifficulty = RunSettings.Difficulty;
         selectedGameMode = RunSettings.Mode;
@@ -243,7 +236,7 @@ public class GameController : MonoBehaviour
         isCountingDown = false;
         isPaused = false;
         Time.timeScale = 1f;
-        PlayGameStartSound();
+        gameAudio.PlayGameStart();
     }
 
     private void TogglePause()
@@ -275,14 +268,11 @@ public class GameController : MonoBehaviour
         gameOverTime = Time.unscaledTime;
         if (IsTutorial && tutorialCompleted)
         {
-            if (feedbackAudioSource != null && recordBlipClip != null)
-            {
-                feedbackAudioSource.PlayOneShot(recordBlipClip);
-            }
+            gameAudio.PlayScore(true);
         }
         else
         {
-            PlayGameOverSound();
+            gameAudio.PlayGameOver();
         }
 
         Time.timeScale = 0f;
@@ -534,7 +524,6 @@ public class GameController : MonoBehaviour
         CreateFlightInstruction(hudParent);
         ConfigureFlightButtons(hudParent);
         CreateImpactFlashImage(hudParent);
-        ConfigureFeedbackAudio();
     }
 
     private void CreateScorePopupText(Transform parent)
@@ -986,76 +975,6 @@ public class GameController : MonoBehaviour
         Destroy(particlesObject, 1.2f);
     }
 
-    private void ConfigureFeedbackAudio()
-    {
-        if (feedbackAudioSource == null)
-        {
-            feedbackAudioSource = GetComponent<AudioSource>();
-            if (feedbackAudioSource == null)
-            {
-                feedbackAudioSource = gameObject.AddComponent<AudioSource>();
-            }
-        }
-
-        feedbackAudioSource.playOnAwake = false;
-        feedbackAudioSource.loop = false;
-        feedbackAudioSource.spatialBlend = 0f;
-        feedbackAudioSource.volume = GameAudioSettings.Effects;
-
-        scoreBlipClip = CreateToneClip("ScoreBlip", 860f, 0.055f, 0.22f);
-        recordBlipClip = CreateToneClip("RecordBlip", 1180f, 0.12f, 0.26f);
-    }
-
-    private void AutoAssignFeedbackClips()
-    {
-#if UNITY_EDITOR
-        if (gameStartClip == null)
-        {
-            gameStartClip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/foxboytails-game-start-317318.mp3");
-        }
-
-        if (gameOverClip == null)
-        {
-            gameOverClip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/alphix-game-over-417465.mp3");
-        }
-#endif
-    }
-
-    private void PlayGameStartSound()
-    {
-        if (feedbackAudioSource != null && gameStartClip != null)
-        {
-            feedbackAudioSource.PlayOneShot(gameStartClip, gameStartVolume);
-        }
-    }
-
-    private void PlayGameOverSound()
-    {
-        if (feedbackAudioSource != null && gameOverClip != null)
-        {
-            feedbackAudioSource.PlayOneShot(gameOverClip, gameOverVolume);
-        }
-    }
-
-    private AudioClip CreateToneClip(string clipName, float frequency, float duration, float volume)
-    {
-        const int sampleRate = 44100;
-        int sampleCount = Mathf.CeilToInt(sampleRate * duration);
-        float[] samples = new float[sampleCount];
-
-        for (int i = 0; i < sampleCount; i++)
-        {
-            float time = i / (float)sampleRate;
-            float progress = i / (float)(sampleCount - 1);
-            float envelope = Mathf.Sin(progress * Mathf.PI);
-            samples[i] = Mathf.Sin(2f * Mathf.PI * frequency * time) * envelope * volume;
-        }
-
-        AudioClip clip = AudioClip.Create(clipName, sampleCount, 1, sampleRate, false);
-        clip.SetData(samples, 0);
-        return clip;
-    }
-
     private void PlayScoreFeedback(int amount, bool isNewRecord)
     {
         if (scorePulseRoutine != null)
@@ -1075,14 +994,7 @@ public class GameController : MonoBehaviour
             scorePopupRoutine = StartCoroutine(ScorePopupRoutine(amount, isNewRecord));
         }
 
-        if (feedbackAudioSource != null)
-        {
-            AudioClip clip = isNewRecord ? recordBlipClip : scoreBlipClip;
-            if (clip != null)
-            {
-                feedbackAudioSource.PlayOneShot(clip);
-            }
-        }
+        gameAudio.PlayScore(isNewRecord);
     }
 
     private IEnumerator ScorePulseRoutine(bool isNewRecord)

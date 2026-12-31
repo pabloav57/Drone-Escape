@@ -5512,6 +5512,7 @@ GameObject:
   - component: {fileID: 1812514864}
   - component: {fileID: 1812514863}
   - component: {fileID: 1812514865}
+  - component: {fileID: 1812514866}
   m_Layer: 0
   m_Name: GameController
   m_TagString: Untagged
@@ -5554,10 +5555,6 @@ MonoBehaviour:
   menuFadeDuration: 0.25
   scorePopScale: 1.18
   scorePopDuration: 0.18
-  gameStartClip: {fileID: 8300000, guid: 39f23ecba8c4d994581218be19770b38, type: 3}
-  gameOverClip: {fileID: 8300000, guid: 26a3221a3d2de0241b815ce7f96e3527, type: 3}
-  gameStartVolume: 0.75
-  gameOverVolume: 0.85
   hudLeftPanel: {fileID: 1478809235}
   objectiveText: {fileID: 676827619}
   turboText: {fileID: 1142585036}
@@ -5675,6 +5672,22 @@ AudioSource:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
+--- !u!114 &1812514866
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1812514862}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 72a9c065339598544afe214ec54dddb9, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::GameAudio
+  gameStartClip: {fileID: 8300000, guid: 39f23ecba8c4d994581218be19770b38, type: 3}
+  gameOverClip: {fileID: 8300000, guid: 26a3221a3d2de0241b815ce7f96e3527, type: 3}
+  gameStartVolume: 0.75
+  gameOverVolume: 0.85
 --- !u!1 &2051321129
 GameObject:
   m_ObjectHideFlags: 0

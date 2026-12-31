@@ -905,6 +905,9 @@ PrefabInstance:
       addedObject: {fileID: 1798818148}
     - targetCorrespondingSourceObject: {fileID: 7231887364440564934, guid: c53e58c59cba20e4ab6f2080fbdafb5f, type: 3}
       insertIndex: -1
+      addedObject: {fileID: 1798818149}
+    - targetCorrespondingSourceObject: {fileID: 7231887364440564934, guid: c53e58c59cba20e4ab6f2080fbdafb5f, type: 3}
+      insertIndex: -1
       addedObject: {fileID: 1798818153}
     - targetCorrespondingSourceObject: {fileID: 7231887364440564934, guid: c53e58c59cba20e4ab6f2080fbdafb5f, type: 3}
       insertIndex: -1
@@ -5350,12 +5353,24 @@ MonoBehaviour:
   crashFlashDuration: 0.35
   instabilityRecoverySpeed: 2.4
   maxInstability: 0.85
-  fullTiltAngle: 20
-  tiltDeadZone: 3
-  invertTiltVertical: 0
   spaceSoundController: {fileID: 1498091349}
   movementSoundController: {fileID: 944518296}
   gameController: {fileID: 1812514863}
+--- !u!114 &1798818149
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1798818143}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 57ddd0fff2d604447a5cd8770e4500ee, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DroneInput
+  fullTiltAngle: 20
+  tiltDeadZone: 3
+  invertTiltVertical: 0
 --- !u!54 &1798818153
 Rigidbody:
   m_ObjectHideFlags: 0

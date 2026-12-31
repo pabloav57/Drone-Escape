@@ -1,30 +1,6 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-internal enum FlightMode
-{
-    Classic,
-    Zen,
-    Rush,
-    Pursuit,
-    Tutorial
-}
-
-internal enum FlightControl
-{
-    Keyboard,
-    Touch,
-    Gyroscope
-}
-
-internal enum PursuitPhase
-{
-    Waiting,
-    Warning,
-    Active,
-    Respite
-}
-
 internal static class RunSettings
 {
     private const string DifficultyKey = "SelectedDifficulty";

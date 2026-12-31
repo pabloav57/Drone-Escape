@@ -11,7 +11,6 @@ using UnityEditor;
 
 public class GameController : MonoBehaviour
 {
-    private const int PursuitEscapeTarget = 3;
     private static int restartBuildIndex = -1;
 
     private static readonly (FlightRegion region, string name, string title)[] Route =
@@ -44,25 +43,17 @@ public class GameController : MonoBehaviour
     private FlightControl selectedControl;
     private PursuitPhase pursuitPhase;
     private float pursuitRemainingTime;
-    private int pursuitEscapes;
     private DroneController pilot;
     private Vector3 startTextBaseScale = Vector3.one;
     private bool reachedNewRecord;
-    private bool tutorialCompleted;
     private int completedStages;
-    private int stageStartScore;
-    private float stageStartTime;
-    private int StageScore => currentScore - stageStartScore;
-    private float StageTime => elapsedTime - stageStartTime;
     private int RouteIndex => completedStages % Route.Length;
     internal FlightRegion Region => Route[RouteIndex].region;
     private string StageName => Route[RouteIndex].name;
     private string StageLabel => $"Etapa {completedStages + 1} · {StageName}";
 
-    private int objectiveScoreTarget;
-    private float objectiveTimeTarget;
-    private string objectiveTitle;
     private string objectiveHeader;
+    private RunObjective objective;
     private GameAudio gameAudio;
     private GameMenu menu;
     private GameHud hud;
@@ -228,7 +219,7 @@ public class GameController : MonoBehaviour
         isGameOver = true;
         isPaused = true;
         gameOverTime = Time.unscaledTime;
-        if (IsTutorial && tutorialCompleted)
+        if (IsTutorial && objective.IsCompleted)
         {
             gameAudio.PlayScore(true);
         }
@@ -246,7 +237,7 @@ public class GameController : MonoBehaviour
     void ShowGameOverMenu()
     {
         string message = IsTutorial
-            ? tutorialCompleted
+            ? objective.IsCompleted
                 ? "<size=54><color=#6DFF9C>Tutorial completado</color></size>"
                 : "<size=54><color=#FF4D5E>Vuelve a intentarlo</color></size>"
             : "<size=54><color=#FF4D5E>Game Over</color></size>\n" +
@@ -366,7 +357,7 @@ public class GameController : MonoBehaviour
     {
         if (IsPlaying && selectedGameMode == FlightMode.Pursuit)
         {
-            pursuitEscapes++;
+            objective.RecordPursuitEscape();
             EvaluateRunObjective();
         }
     }
@@ -431,88 +422,40 @@ public class GameController : MonoBehaviour
         return IsPlaying && flightButtons.Contains(position);
     }
 
-    private void ConfigureRunObjective()
-    {
-        int difficultyBonus = Mathf.Max(0, selectedDifficulty) * 10;
-        objectiveHeader = IsTutorial ? "OBJETIVO" : $"ETAPA {completedStages + 1} · {StageName.ToUpperInvariant()}";
-
-        switch (selectedGameMode)
-        {
-            case FlightMode.Tutorial:
-                objectiveTimeTarget = RunSettings.TutorialDuration;
-                objectiveTitle = "Completa el recorrido";
-                break;
-            case FlightMode.Zen:
-                objectiveScoreTarget = 40 + difficultyBonus;
-                objectiveTimeTarget = 75f;
-                objectiveTitle = "Vuelo limpio";
-                break;
-            case FlightMode.Rush:
-                objectiveScoreTarget = 35 + difficultyBonus;
-                objectiveTimeTarget = 45f;
-                objectiveTitle = "Ruta express";
-                break;
-            case FlightMode.Pursuit:
-                objectiveTitle = "Escapa del perseguidor";
-                break;
-            default:
-                objectiveScoreTarget = 50 + difficultyBonus;
-                objectiveTimeTarget = 60f;
-                objectiveTitle = Route[RouteIndex].title;
-                break;
-        }
-    }
-
     private void RefreshObjectiveHud()
     {
-        string progress = tutorialCompleted ? "COMPLETADO" : GetObjectiveProgressText();
-        hud.ShowObjective(objectiveHeader, objectiveTitle, progress);
+        string progress = objective.IsCompleted ? "COMPLETADO" : GetObjectiveProgressText();
+        hud.ShowObjective(objectiveHeader, objective.Title, progress);
     }
 
     private string GetObjectiveProgressText()
     {
-        if (selectedGameMode == FlightMode.Pursuit)
-        {
-            return $"{pursuitEscapes}/{PursuitEscapeTarget} persecuciones";
-        }
+        return objective.GetProgressText(currentScore, elapsedTime);
+    }
 
-        int seconds = Mathf.FloorToInt(Mathf.Min(StageTime, objectiveTimeTarget));
-        return IsTutorial
-            ? $"{seconds}/{objectiveTimeTarget:0} s"
-            : $"{StageScore}/{objectiveScoreTarget} obstáculos  o  {seconds}/{objectiveTimeTarget:0} s";
+    /// <summary>Crea la meta de la etapa actual, que cuenta desde la puntuación y el tiempo de este momento.</summary>
+    private void ConfigureRunObjective()
+    {
+        objectiveHeader = IsTutorial ? "OBJETIVO" : $"ETAPA {completedStages + 1} · {StageName.ToUpperInvariant()}";
+        objective = new RunObjective(selectedGameMode, selectedDifficulty, Route[RouteIndex].title, currentScore, elapsedTime);
     }
 
     private void EvaluateRunObjective()
     {
-        if (!IsPlaying || tutorialCompleted)
+        if (!IsPlaying || !objective.TryComplete(currentScore, elapsedTime))
         {
             return;
         }
 
         if (IsTutorial)
         {
-            if (elapsedTime >= objectiveTimeTarget)
-            {
-                tutorialCompleted = true;
-                RefreshObjectiveHud();
-                EndGame();
-            }
+            RefreshObjectiveHud();
+            EndGame();
             return;
         }
 
-        bool reached = selectedGameMode == FlightMode.Pursuit
-            ? pursuitEscapes >= PursuitEscapeTarget
-            : StageScore >= objectiveScoreTarget || StageTime >= objectiveTimeTarget;
-        if (!reached)
-        {
-            return;
-        }
-
-        // Los tres tipos de progreso pertenecen a la etapa. El marcador y el récord son de toda la partida.
+        // Cada etapa tiene su propia meta. El marcador y el récord son de toda la partida.
         completedStages++;
-        stageStartScore = currentScore;
-        stageStartTime = elapsedTime;
-        pursuitEscapes = 0;
         ConfigureRunObjective();
         RefreshObjectiveHud();
         effects.ShowObjectiveCompleted(completedStages);

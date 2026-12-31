@@ -50,27 +50,12 @@ Unity 6.7 LTS (`6000.7.1f1`).
 
 ### Scripts (`Assets/Scripts`)
 
-- `RunSettings` guarda el modo, la dificultad, el control elegido y los récords.
-
-- `MainMenuManager`: menú principal y ajustes de la partida.
-
-- `GameController`: estado del juego, puntuación, objetivos, interfaz y menús.
-
-- `DroneController`: movimiento del dron, colisiones y skins.
-
-- `ObstacleSpawner` y `ObstacleMovement`: generación y movimiento de los obstáculos.
-
-- `ErraticDrone`: comportamiento del dron perseguidor.
-
-- `BuildingSpawner`: generación de los edificios.
-
-- `CameraFollow`: seguimiento de la cámara y efecto de choque.
-
-- `EnvironmentStyler`: cielo, niebla, iluminación y suelo.
-
-- `MovementSoundController` y `SpaceSoundController`: sonidos del dron.
-
-- `Terrain`: generación del terreno.
+- `Core`: `RunSettings` (modo, dificultad, control elegido y récords), `GameAudioSettings` (volumen y silencio) y los tipos `FlightMode`, `FlightControl` y `PursuitPhase`.
+- `Game`: `GameController` (estado del juego, puntuación, objetivos, interfaz y menús).
+- `Drone`: `DroneController` (movimiento y colisiones), `DroneSkinController` (skins), `CameraFollow` (cámara y efecto de choque) y los sonidos en `MovementSoundController` y `SpaceSoundController`.
+- `Obstacles`: `ObstacleSpawner` y `ObstacleMovement` (generación y movimiento de los obstáculos) y `ErraticDroneMovement` (dron perseguidor).
+- `Environment`: `BuildingSpawner` (edificios), `EnvironmentStyler` (cielo, niebla, iluminación y suelo) y `TerrainGenerator` (terreno).
+- `UI`: `MainMenu` (menú principal y ajustes de la partida) y `MenuDroneShowcase` (dron del menú).
 
 ## Instalación y Ejecución
 
@@ -90,7 +75,7 @@ Para ver el encuadre de la partida sin pulsar Play, abre `GameScene` y seleccion
 
 - Textos de pausa y "Game Over": se generan en `GameController.cs`.
 
-- Edita el menú principal en `MainScene > Canvas > StartMenu`. Al jugar, `MainMenuManager.cs` carga las preferencias y conecta los controles.
+- Edita el menú principal en `MainScene > Canvas > StartMenu`. Al jugar, `MainMenu.cs` carga las preferencias y conecta los controles.
 
 ## Futuras Mejoras
 

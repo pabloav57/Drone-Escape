@@ -71,8 +71,7 @@ public class BuildingSpawner : MonoBehaviour
     private float currentBuildingSpeed;
     private float difficultyMultiplier = 1f;
     private FlightMode selectedGameMode;
-    private Material[] buildingMaterials;
-    private MaterialPropertyBlock facadeProperties;
+    private BuildingFacades facades;
 
     /// <summary>Aplica dificultad y modo, prepara los edificios y llena la ciudad.</summary>
     void Start()
@@ -89,7 +88,7 @@ public class BuildingSpawner : MonoBehaviour
         ApplyGameModeTuning();
         currentGap = startGap * gapMultiplier;
         currentBuildingSpeed = buildingSpeed;
-        CreateBuildingMaterials();
+        CreateFacades();
         InitializeBuildingPool();
         FillCity();
     }
@@ -271,7 +270,7 @@ public class BuildingSpawner : MonoBehaviour
         scenery?.Apply(item, region, width, height);
         if (region == FlightRegion.City)
         {
-            ApplyBuildingStyle(item, height, width);
+            facades?.Apply(item, height, width);
         }
     }
 
@@ -330,107 +329,12 @@ public class BuildingSpawner : MonoBehaviour
         return side == 0 ? -distanceFromCenter : distanceFromCenter;
     }
 
-    /// <summary>Crea los materiales de fachada.</summary>
-    private void CreateBuildingMaterials()
+    /// <summary>Prepara las fachadas, si están activadas y hay colores.</summary>
+    private void CreateFacades()
     {
-        if (!stylizeBuildings || buildingPalette == null || buildingPalette.Length == 0)
+        if (stylizeBuildings && buildingPalette != null && buildingPalette.Length > 0)
         {
-            return;
+            facades = new BuildingFacades(buildingPalette, windowColor, warmWindowColor);
         }
-
-        buildingMaterials = new Material[buildingPalette.Length];
-        Shader shader = FindLitShader();
-
-        for (int i = 0; i < buildingPalette.Length; i++)
-        {
-            Material material = new Material(shader);
-            material.name = "Runtime_Building_Facade_" + i;
-            material.color = buildingPalette[i];
-            material.mainTexture = CreateFacadeTexture(buildingPalette[i], i);
-            material.mainTextureScale = new Vector2(1f, 2f);
-            buildingMaterials[i] = material;
-        }
-    }
-
-    /// <summary>Asigna fachada y escala de textura a un edificio.</summary>
-    private void ApplyBuildingStyle(GameObject building, float height, float width)
-    {
-        if (!stylizeBuildings)
-        {
-            return;
-        }
-
-        Renderer renderer = building.GetComponentInChildren<Renderer>();
-        if (renderer == null)
-        {
-            return;
-        }
-
-        if (buildingMaterials == null || buildingMaterials.Length == 0)
-        {
-            CreateBuildingMaterials();
-        }
-
-        if (buildingMaterials != null && buildingMaterials.Length > 0)
-        {
-            int materialIndex = Mathf.Abs(Mathf.RoundToInt((building.transform.position.x * 3f) + (building.transform.position.z * 0.1f))) % buildingMaterials.Length;
-            renderer.sharedMaterial = buildingMaterials[materialIndex];
-
-            // La escala de la textura va por edificio sin clonar el material (renderer.material crea una copia cada vez).
-            Vector4 textureScale = new Vector4(Mathf.Max(1f, width * 0.12f), Mathf.Max(1f, height * 0.18f), 0f, 0f);
-            facadeProperties ??= new MaterialPropertyBlock();
-            facadeProperties.SetVector("_BaseMap_ST", textureScale); // URP
-            facadeProperties.SetVector("_MainTex_ST", textureScale); // Shader Standard
-            renderer.SetPropertyBlock(facadeProperties);
-        }
-    }
-
-    /// <summary>Dibuja la textura de una fachada con ventanas.</summary>
-    private Texture2D CreateFacadeTexture(Color baseColor, int seed)
-    {
-        const int size = 128;
-        Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, true);
-        texture.wrapMode = TextureWrapMode.Repeat;
-        texture.filterMode = FilterMode.Point;
-
-        for (int y = 0; y < size; y++)
-        {
-            for (int x = 0; x < size; x++)
-            {
-                bool frame = x % 16 == 0 || y % 18 == 0;
-                bool window = x % 16 > 4 && x % 16 < 12 && y % 18 > 5 && y % 18 < 13;
-                float facadeNoise = Mathf.PerlinNoise((x + seed * 17) * 0.06f, (y + seed * 31) * 0.06f) * 0.12f;
-                Color color = Color.Lerp(baseColor * 0.85f, baseColor * 1.15f, facadeNoise);
-
-                if (frame)
-                {
-                    color = Color.Lerp(color, Color.black, 0.18f);
-                }
-                else if (window)
-                {
-                    bool warm = ((x / 16) + (y / 18) + seed) % 5 == 0;
-                    bool lit = ((x / 16) * 7 + (y / 18) * 3 + seed) % 4 != 0;
-                    color = lit ? Color.Lerp(color, warm ? warmWindowColor : windowColor, 0.72f) : Color.Lerp(color, Color.black, 0.25f);
-                }
-
-                texture.SetPixel(x, y, color);
-            }
-        }
-
-        texture.Apply();
-        return texture;
-    }
-
-    /// <summary>Busca un sombreador con luz disponible.</summary>
-    private Shader FindLitShader()
-    {
-        Shader shader = Shader.Find("Universal Render Pipeline/Lit");
-        if (shader != null)
-        {
-            return shader;
-        }
-
-        shader = Shader.Find("Standard");
-        return shader != null ? shader : Shader.Find("Sprites/Default");
     }
 }

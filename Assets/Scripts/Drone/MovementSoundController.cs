@@ -8,7 +8,7 @@ public class MovementSoundController : MonoBehaviour
     private AudioClip currentClip;
     private float targetVolume;
     private float targetPitch = 1f;
-    private bool pausedWithGame;
+    private readonly GamePauseAudio gamePause = new GamePauseAudio();
 
     [Tooltip("Motor al moverse a la izquierda.")]
     [SerializeField] private AudioClip aSound;
@@ -49,22 +49,9 @@ public class MovementSoundController : MonoBehaviour
             return;
         }
 
-        // Con el juego parado (pausa o Game Over) el sonido se pausa: en bucle seguiría sonando.
-        if (Time.timeScale == 0f)
+        if (gamePause.Hold(audioSource))
         {
-            if (audioSource.isPlaying)
-            {
-                audioSource.Pause();
-                pausedWithGame = true;
-            }
-
             return;
-        }
-
-        if (pausedWithGame)
-        {
-            audioSource.UnPause();
-            pausedWithGame = false;
         }
 
         audioSource.volume = Mathf.Lerp(audioSource.volume, targetVolume, responseSpeed * Time.deltaTime);

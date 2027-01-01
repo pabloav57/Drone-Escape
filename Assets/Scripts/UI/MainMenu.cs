@@ -28,9 +28,6 @@ public class MainMenu : MonoBehaviour
     [Tooltip("Imagen a pantalla completa usada para el fundido de entrada.")]
     [SerializeField] private Image transitionOverlay;
 
-    [Tooltip("Segundos del fundido de salida.")]
-    [SerializeField] private float transitionDuration = 0.35f;
-
     [Tooltip("Segundos que tarda el menú en aparecer.")]
     [SerializeField] private float menuIntroDuration = 0.55f;
 
@@ -128,7 +125,6 @@ public class MainMenu : MonoBehaviour
             controlButton.onClick.AddListener(ToggleControlMode);
             controlButton.gameObject.SetActive(RunSettings.TouchAvailable || RunSettings.GyroscopeAvailable);
         }
-
 
         if (startButton != null)
         {
@@ -339,35 +335,4 @@ public class MainMenu : MonoBehaviour
             startMenuCanvasGroup.blocksRaycasts = true;
         }
     }
-
-    /// <summary>Funde a negro y carga una escena. Ahora no se usa.</summary>
-    private IEnumerator LoadSceneWithFade(string sceneName)
-    {
-        isTransitioning = true;
-
-        if (startMenuCanvasGroup != null)
-        {
-            startMenuCanvasGroup.interactable = false;
-            startMenuCanvasGroup.blocksRaycasts = false;
-        }
-
-        float elapsed = 0f;
-        while (elapsed < transitionDuration)
-        {
-            elapsed += Time.unscaledDeltaTime;
-            float progress = Mathf.Clamp01(elapsed / transitionDuration);
-            float eased = Mathf.SmoothStep(0f, 1f, progress);
-
-            if (startMenuCanvasGroup != null)
-            {
-                startMenuCanvasGroup.alpha = 1f - eased;
-            }
-
-            ScreenFade.SetAlpha(transitionOverlay, eased);
-            yield return null;
-        }
-
-        SceneManager.LoadScene(sceneName);
-    }
-
 }

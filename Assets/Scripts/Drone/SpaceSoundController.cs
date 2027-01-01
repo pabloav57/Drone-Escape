@@ -7,7 +7,7 @@ public class SpaceSoundController : MonoBehaviour
     private AudioSource audioSource;
     private float targetVolume;
     private float targetPitch = 1f;
-    private bool pausedWithGame;
+    private readonly GamePauseAudio gamePause = new GamePauseAudio();
 
     [Tooltip("Audio del turbo.")]
     [SerializeField] private AudioClip spaceSound;
@@ -102,22 +102,9 @@ public class SpaceSoundController : MonoBehaviour
             return;
         }
 
-        // Con el juego parado (pausa o Game Over) el sonido se pausa: en bucle seguiría sonando.
-        if (Time.timeScale == 0f)
+        if (gamePause.Hold(audioSource))
         {
-            if (audioSource.isPlaying)
-            {
-                audioSource.Pause();
-                pausedWithGame = true;
-            }
-
             return;
-        }
-
-        if (pausedWithGame)
-        {
-            audioSource.UnPause();
-            pausedWithGame = false;
         }
 
         if (loopPeriod > 0 && audioSource.isPlaying && audioSource.timeSamples >= loopEnd)

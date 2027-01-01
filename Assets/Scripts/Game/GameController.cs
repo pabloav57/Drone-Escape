@@ -44,7 +44,7 @@ public class GameController : MonoBehaviour
     private PursuitPhase pursuitPhase;
     private float pursuitRemainingTime;
     private DroneController pilot;
-    private Vector3 startTextBaseScale = Vector3.one;
+    private StartCountdown countdown;
     private RunScore score;
     private StageProgress stages;
     /// <summary>Zona de la etapa actual.</summary>
@@ -130,11 +130,7 @@ public class GameController : MonoBehaviour
         restartBuildIndex = -1;
         ScreenFade.SetAlpha(transitionOverlay, quickRestart ? 0f : 1f);
 
-        if (startText != null)
-        {
-            startTextBaseScale = startText.transform.localScale;
-        }
-
+        countdown = new StartCountdown(startText, countdownPopScale, countdownPulseSpeed);
         Time.timeScale = 0f;
         StartCoroutine(quickRestart ? CountdownToStart(1) : SceneIntroRoutine());
     }
@@ -162,7 +158,7 @@ public class GameController : MonoBehaviour
             RestartGame();
         }
 
-        AnimateCountdown();
+        countdown.Animate();
         flightButtons.Refresh(IsPlaying);
     }
 
@@ -176,19 +172,7 @@ public class GameController : MonoBehaviour
     /// <summary>Cuenta atrás y arranque de la partida.</summary>
     IEnumerator CountdownToStart(int seconds)
     {
-        for (int i = seconds; startText != null && i > 0; i--)
-        {
-            startText.text = i.ToString();
-            startText.gameObject.SetActive(true);
-            startText.transform.localScale = startTextBaseScale * countdownPopScale;
-            yield return new WaitForSecondsRealtime(1f);
-        }
-
-        if (startText != null)
-        {
-            startText.gameObject.SetActive(false);
-            startText.transform.localScale = startTextBaseScale;
-        }
+        yield return countdown.Run(seconds);
 
         isCountingDown = false;
         isPaused = false;
@@ -393,23 +377,7 @@ public class GameController : MonoBehaviour
     /// <summary>Muestra la indicación del tutorial o el aviso de embestida.</summary>
     private void RefreshFlightInstruction()
     {
-        string instruction = "";
-        if (IsPlaying && IsTutorial)
-        {
-            bool moveSideways = elapsedTime < RunSettings.TutorialSidewaysDuration;
-            instruction = selectedControl switch
-            {
-                FlightControl.Touch => moveSideways ? "Arrastra a un lado" : "Arrastra hacia arriba",
-                FlightControl.Gyroscope => moveSideways ? "Inclina a un lado" : "Inclina para subir",
-                _ => moveSideways ? "Muévete a un lado · A / D o ← / →" : "Sube · W o ↑"
-            };
-        }
-        else if (IsPlaying && pursuitPhase == PursuitPhase.Warning)
-        {
-            instruction = "<color=#FFE27A>¡Embestida! Cambia de trayectoria.</color>";
-        }
-
-        hud.ShowInstruction(instruction);
+        hud.ShowInstruction(FlightInstructions.Get(IsPlaying, IsTutorial, elapsedTime, selectedControl, pursuitPhase));
     }
 
     /// <summary>Indica si hay un botón de vuelo en ese punto de la pantalla.</summary>
@@ -473,29 +441,7 @@ public class GameController : MonoBehaviour
     /// <summary>Fundido de entrada y cuenta atrás.</summary>
     private IEnumerator SceneIntroRoutine()
     {
-        float elapsed = 0f;
-
-        while (elapsed < transitionDuration)
-        {
-            elapsed += Time.unscaledDeltaTime;
-            float progress = Mathf.Clamp01(elapsed / transitionDuration);
-            ScreenFade.SetAlpha(transitionOverlay, 1f - Mathf.SmoothStep(0f, 1f, progress));
-            yield return null;
-        }
-
-        ScreenFade.SetAlpha(transitionOverlay, 0f);
+        yield return ScreenFade.FadeIn(transitionOverlay, transitionDuration);
         yield return CountdownToStart(IsTutorial ? 3 : 1);
-    }
-
-    /// <summary>Hace latir el número de la cuenta atrás.</summary>
-    private void AnimateCountdown()
-    {
-        if (startText == null || !startText.gameObject.activeSelf)
-        {
-            return;
-        }
-
-        float pulse = 1f + (Mathf.Sin(Time.unscaledTime * countdownPulseSpeed) * (countdownPopScale - 1f));
-        startText.transform.localScale = startTextBaseScale * pulse;
     }
 }

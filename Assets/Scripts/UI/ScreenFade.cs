@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -18,5 +19,21 @@ internal static class ScreenFade
         Color color = overlay.color;
         color.a = alpha;
         overlay.color = color;
+    }
+
+    /// <summary>Descubre la pantalla poco a poco, aunque el juego esté parado.</summary>
+    public static IEnumerator FadeIn(Image overlay, float duration)
+    {
+        float elapsed = 0f;
+
+        while (elapsed < duration)
+        {
+            elapsed += Time.unscaledDeltaTime;
+            float progress = Mathf.Clamp01(elapsed / duration);
+            SetAlpha(overlay, 1f - Mathf.SmoothStep(0f, 1f, progress));
+            yield return null;
+        }
+
+        SetAlpha(overlay, 0f);
     }
 }

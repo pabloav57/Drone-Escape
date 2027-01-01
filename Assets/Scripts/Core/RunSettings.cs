@@ -9,6 +9,7 @@ internal static class RunSettings
     private const string LegacyPursuitKey = "PursuitEnabled";
     private const string ControlKey = "SelectedFlightControl";
     private const string LegacyGyroscopeKey = "UseGyroscope";
+    private const string SkinKey = "SelectedSkin";
 
     public static readonly string[] ModeNames = { "Clásico", "Zen", "Rush", "Persecución", "Tutorial" };
     public const float TutorialSidewaysDuration = 5f;
@@ -20,6 +21,9 @@ internal static class RunSettings
     public static FlightMode Mode => PlayerPrefs.GetInt(LegacyPursuitKey, 0) == 1
         ? FlightMode.Pursuit
         : (FlightMode)Mathf.Clamp(PlayerPrefs.GetInt(ModeKey, 0), 0, ModeNames.Length - 1);
+
+    /// <summary>Skin guardada, como posición en la lista de skins.</summary>
+    public static int Skin => PlayerPrefs.GetInt(SkinKey, 0);
 
     /// <summary>Indica si hay pantalla táctil.</summary>
     public static bool TouchAvailable => Application.isMobilePlatform || Touchscreen.current != null;
@@ -71,6 +75,13 @@ internal static class RunSettings
     public static void SelectControl(FlightControl control)
     {
         PlayerPrefs.SetInt(ControlKey, (int)control);
+    }
+
+    /// <summary>Guarda la skin del dron.</summary>
+    /// <param name="skin">Posición en la lista de skins.</param>
+    public static void SelectSkin(int skin)
+    {
+        PlayerPrefs.SetInt(SkinKey, skin);
     }
 
     /// <summary>Récord de un modo y dificultad; 0 si no hay.</summary>

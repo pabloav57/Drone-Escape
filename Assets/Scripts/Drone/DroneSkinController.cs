@@ -3,8 +3,6 @@ using UnityEngine;
 /// <summary>Tiñe el dron con la skin elegida en el menú.</summary>
 public class DroneSkinController : MonoBehaviour
 {
-    public const string SkinKey = "SelectedSkin";
-
     private static readonly Color[] SkinColors =
     {
         new Color(1f, 1f, 1f),
@@ -36,7 +34,7 @@ public class DroneSkinController : MonoBehaviour
     /// <summary>Aplica la skin guardada en las preferencias.</summary>
     public void ApplySavedSkin()
     {
-        ApplySkin(PlayerPrefs.GetInt(SkinKey, 0));
+        ApplySkin(RunSettings.Skin);
     }
 
     /// <summary>Tiñe el dron con una de las skins.</summary>

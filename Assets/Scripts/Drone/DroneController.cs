@@ -118,7 +118,7 @@ public class DroneController : MonoBehaviour
             skinController = gameObject.AddComponent<DroneSkinController>();
         }
 
-        skinController.ApplySkin(PlayerPrefs.GetInt(DroneSkinController.SkinKey, 0));
+        skinController.ApplySkin(RunSettings.Skin);
 
         if (!TryGetComponent(out pilotInput))
         {

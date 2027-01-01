@@ -26,14 +26,14 @@ public class MenuSkinSelector : MonoBehaviour
     public Text PreviewText => skinPreviewText;
 
     /// <summary>Número de la skin elegida.</summary>
-    public int SelectedSkin => skinDropdown != null ? skinDropdown.value : PlayerPrefs.GetInt(DroneSkinController.SkinKey, 0);
+    public int SelectedSkin => skinDropdown != null ? skinDropdown.value : RunSettings.Skin;
 
     /// <summary>Carga la skin guardada, conecta el desplegable y la aplica al dron.</summary>
     public void Initialize()
     {
         if (skinDropdown != null)
         {
-            int saved = Mathf.Clamp(PlayerPrefs.GetInt(DroneSkinController.SkinKey, 0), 0, SkinNames.Count - 1);
+            int saved = Mathf.Clamp(RunSettings.Skin, 0, SkinNames.Count - 1);
 
             if (skinDropdown.options.Count != SkinNames.Count)
             {
@@ -52,7 +52,7 @@ public class MenuSkinSelector : MonoBehaviour
     /// <summary>Guarda la skin elegida y actualiza la vista previa.</summary>
     private void OnSkinChanged(int value)
     {
-        PlayerPrefs.SetInt(DroneSkinController.SkinKey, value);
+        RunSettings.SelectSkin(value);
         PlayerPrefs.Save();
         RefreshPreview();
     }

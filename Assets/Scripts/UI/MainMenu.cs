@@ -182,7 +182,7 @@ public class MainMenu : MonoBehaviour
         RunSettings.SelectDifficulty(difficultyIndex);
         RunSettings.SelectControl(selectedControl);
         RunSettings.SelectMode(SelectedMode);
-        PlayerPrefs.SetInt(DroneSkinController.SkinKey, selectedSkin);
+        RunSettings.SelectSkin(selectedSkin);
         PlayerPrefs.Save();
 
         isTransitioning = true;

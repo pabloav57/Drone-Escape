@@ -14,6 +14,7 @@ internal sealed class FlightScenery
     private readonly Texture2D palette;
 
     /// <summary>Crea las mallas y el material a partir del prefab de edificio.</summary>
+    /// <param name="prefab">Prefab del edificio, del que se toman la malla y el material.</param>
     public FlightScenery(GameObject prefab)
     {
         building = prefab.GetComponent<MeshFilter>().sharedMesh;
@@ -38,6 +39,10 @@ internal sealed class FlightScenery
     }
 
     /// <summary>Da a un obstáculo la forma y los colisionadores de la zona.</summary>
+    /// <param name="item">Obstáculo lateral que cambia de aspecto.</param>
+    /// <param name="region">Zona del recorrido.</param>
+    /// <param name="width">Ancho del obstáculo.</param>
+    /// <param name="height">Alto del obstáculo.</param>
     public void Apply(GameObject item, FlightRegion region, float width, float height)
     {
         bool city = region == FlightRegion.City;
@@ -154,6 +159,12 @@ internal sealed class FlightScenery
         }
 
         /// <summary>Añade una franja entre dos anillos.</summary>
+        /// <param name="bottom">Altura inferior, de 0 a 1.</param>
+        /// <param name="r0">Radio inferior.</param>
+        /// <param name="top">Altura superior, de 0 a 1.</param>
+        /// <param name="r1">Radio superior.</param>
+        /// <param name="color">Índice en la paleta.</param>
+        /// <param name="rock">True para un contorno irregular de roca.</param>
         public void Band(float bottom, float r0, float top, float r1, int color, bool rock = false)
         {
             for (int i = 0; i < 8; i++)
@@ -181,6 +192,8 @@ internal sealed class FlightScenery
         }
 
         /// <summary>Genera la malla.</summary>
+        /// <param name="name">Nombre de la malla.</param>
+        /// <returns>La malla terminada.</returns>
         public Mesh Build(string name)
         {
             var mesh = new Mesh { name = name };

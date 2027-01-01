@@ -5,6 +5,9 @@ using UnityEngine.UI;
 internal static class SettingsDisplayPage
 {
     /// <summary>Crea las barras y el botón para restablecer la imagen.</summary>
+    /// <param name="widgets">Creador de controles de la ventana.</param>
+    /// <param name="root">Contenedor de la ficha.</param>
+    /// <param name="display">Ajustes de imagen.</param>
     public static void Build(SettingsWidgets widgets, RectTransform root, DisplaySettings display)
     {
         Slider brightness = widgets.Range(root, "Brillo", 135, -100, 100, display.Brightness, value =>

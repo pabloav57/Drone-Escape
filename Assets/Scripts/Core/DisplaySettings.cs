@@ -33,6 +33,9 @@ internal sealed class DisplaySettings
     }
 
     /// <summary>Guarda los tres valores y los aplica.</summary>
+    /// <param name="brightness">Brillo, entre -100 y 100.</param>
+    /// <param name="contrast">Contraste, entre -50 y 50.</param>
+    /// <param name="saturation">Saturación, entre -100 y 100.</param>
     public void Set(int brightness, int contrast, int saturation)
     {
         Brightness = brightness;

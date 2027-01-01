@@ -22,6 +22,8 @@ public class DifficultySettings : ScriptableObject
         public Level() { }
 
         /// <summary>Crea un nivel con sus dos factores.</summary>
+        /// <param name="drones">Factor de los drones.</param>
+        /// <param name="buildings">Factor de los edificios.</param>
         public Level(float drones, float buildings)
         {
             this.drones = drones;
@@ -68,6 +70,7 @@ public class DifficultySettings : ScriptableObject
     }
 
     [Header("Niveles de dificultad, del más fácil al más difícil")]
+    [Tooltip("Factores de cada nivel, en el mismo orden que el selector de dificultad.")]
     [SerializeField] private Level[] levels =
     {
         new Level(0.8f, 0.85f),
@@ -77,8 +80,10 @@ public class DifficultySettings : ScriptableObject
     };
 
     [Header("Modos")]
+    [Tooltip("Ajustes del modo Clásico; el tutorial usa estos factores.")]
     [SerializeField] private Mode classic = new Mode();
 
+    [Tooltip("Ajustes del modo Zen.")]
     [SerializeField] private Mode zen = new Mode
     {
         droneSpeed = 0.76f, droneInterval = 1.55f, maxWaveSize = 2,
@@ -86,6 +91,7 @@ public class DifficultySettings : ScriptableObject
         targetScore = 40, targetTime = 75f
     };
 
+    [Tooltip("Ajustes del modo Rush.")]
     [SerializeField] private Mode rush = new Mode
     {
         droneSpeed = 1.15f, droneInterval = 0.78f,
@@ -93,6 +99,7 @@ public class DifficultySettings : ScriptableObject
         targetScore = 35, targetTime = 45f
     };
 
+    [Tooltip("Ajustes del modo Persecución.")]
     [SerializeField] private Mode pursuit = new Mode
     {
         droneInterval = 1.1f,
@@ -139,12 +146,16 @@ public class DifficultySettings : ScriptableObject
     public int PursuitEscapeTarget => pursuitEscapeTarget;
 
     /// <summary>Factores de un nivel; si no existe, se usa el más cercano.</summary>
+    /// <param name="difficulty">Nivel de dificultad, desde 0.</param>
+    /// <returns>El nivel pedido.</returns>
     public Level GetLevel(int difficulty)
     {
         return levels == null || levels.Length == 0 ? new Level() : levels[Mathf.Clamp(difficulty, 0, levels.Length - 1)];
     }
 
     /// <summary>Ajustes de un modo. El tutorial no cambia con el modo y recibe los de Clásico.</summary>
+    /// <param name="mode">Modo de juego.</param>
+    /// <returns>Los ajustes del modo.</returns>
     internal Mode GetMode(FlightMode mode)
     {
         return mode switch

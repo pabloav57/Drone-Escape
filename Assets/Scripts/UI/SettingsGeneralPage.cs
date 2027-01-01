@@ -8,6 +8,9 @@ internal sealed class SettingsGeneralPage
     private readonly Text control;
 
     /// <summary>Crea la ficha; las flechas solo aparecen si el dispositivo admite varios controles.</summary>
+    /// <param name="widgets">Creador de controles de la ventana.</param>
+    /// <param name="root">Contenedor de la ficha.</param>
+    /// <param name="menu">Menú principal que abre la ventana.</param>
     public SettingsGeneralPage(SettingsWidgets widgets, RectTransform root, MainMenu menu)
     {
         this.menu = menu;

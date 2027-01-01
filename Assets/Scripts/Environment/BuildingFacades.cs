@@ -31,6 +31,9 @@ internal sealed class BuildingFacades
     }
 
     /// <summary>Asigna fachada y escala de textura a un edificio según su posición y tamaño.</summary>
+    /// <param name="building">Edificio que se decora.</param>
+    /// <param name="height">Alto del obstáculo.</param>
+    /// <param name="width">Ancho del obstáculo.</param>
     public void Apply(GameObject building, float height, float width)
     {
         Renderer renderer = building.GetComponentInChildren<Renderer>();

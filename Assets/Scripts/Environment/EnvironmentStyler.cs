@@ -3,19 +3,25 @@ using UnityEngine;
 /// <summary>Cielo, niebla, luz del sol y suelo de las escenas.</summary>
 public class EnvironmentStyler : MonoBehaviour
 {
+    [Header("Cielo, niebla y sol")]
     [Tooltip("Color del cielo si no hay material de cielo.")]
     [SerializeField] private Color skyColor = new Color(0.45f, 0.58f, 0.72f, 1f);
     [Tooltip("Color de la niebla.")]
     [SerializeField] private Color fogColor = new Color(0.56f, 0.62f, 0.64f, 1f);
     [Tooltip("Densidad de la niebla. Más valor, se ve menos lejos.")]
+    [Min(0f)]
     [SerializeField] private float fogDensity = 0.008f;
     [Tooltip("Color del sol.")]
     [SerializeField] private Color sunlightColor = new Color(1f, 0.89f, 0.72f, 1f);
     [Tooltip("Intensidad del sol.")]
+    [Min(0f)]
     [SerializeField] private float sunlightIntensity = 1.45f;
+    [Header("Suelo")]
     [Tooltip("Cada cuántas unidades el suelo avanza con el dron.")]
+    [Min(1f)]
     [SerializeField] private float groundFollowStep = 180f;
     [Tooltip("Puntos para cambiar de pista cuando el suelo es «Por puntos».")]
+    [Min(1)]
     [SerializeField] private int scorePerBiome = 80;
 
     private static readonly int SkyTime = Shader.PropertyToID("_SkyTime");
@@ -105,6 +111,7 @@ public class EnvironmentStyler : MonoBehaviour
     }
 
     /// <summary>Aplica un tipo de cielo.</summary>
+    /// <param name="choice">Cielo elegido.</param>
     internal void ApplySky(SkySettings.Choice choice)
     {
         if (mainCamera == null)

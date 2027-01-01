@@ -7,6 +7,7 @@ using UnityEngine.UI;
 /// <summary>Menú principal: dificultad, modo, control y arranque de la partida.</summary>
 public class MainMenu : MonoBehaviour
 {
+    [Header("Selectores y textos")]
     [Tooltip("Desplegable de dificultad. Sin él no se puede empezar.")]
     [SerializeField] private Dropdown difficultyDropdown;
 
@@ -25,24 +26,31 @@ public class MainMenu : MonoBehaviour
     [Tooltip("Texto del modo elegido.")]
     [SerializeField] private Text modePreviewText;
 
+    [Header("Transición y animación")]
     [Tooltip("Imagen a pantalla completa usada para el fundido de entrada.")]
     [SerializeField] private Image transitionOverlay;
 
     [Tooltip("Segundos que tarda el menú en aparecer.")]
+    [Min(0.01f)]
     [SerializeField] private float menuIntroDuration = 0.55f;
 
     [Tooltip("Cuánto crece y encoge el botón Empezar. 0 lo deja quieto.")]
+    [Min(0f)]
     [SerializeField] private float startButtonPulseAmount = 0.05f;
 
     [Tooltip("Rapidez del latido del botón Empezar.")]
+    [Min(0f)]
     [SerializeField] private float startButtonPulseSpeed = 2.2f;
 
     [Tooltip("Cuánto suben y bajan los textos de récord, skin y modo.")]
+    [Min(0f)]
     [SerializeField] private float previewFloatAmount = 4f;
 
     [Tooltip("Rapidez con la que flotan esos textos.")]
+    [Min(0f)]
     [SerializeField] private float previewFloatSpeed = 1.8f;
 
+    [Header("Botones y fondo")]
     [Tooltip("Botón Empezar.")]
     [SerializeField] private Button startButton;
 

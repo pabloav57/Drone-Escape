@@ -10,6 +10,7 @@ public class ErraticDroneMovement : MonoBehaviour
     private const float PassingGap = 5.5f;
     private const float WaitingDistance = 4f;
 
+    [Header("Desestabilización")]
     [Tooltip("Distancia a la que empuja al jugador. 0 no empuja.")]
     [SerializeField, Min(0f)] private float destabilizeRadius = 9f;
     [Tooltip("Fuerza de cada empujón.")]
@@ -30,9 +31,14 @@ public class ErraticDroneMovement : MonoBehaviour
     private bool sideChosen;
     private bool inPosition;
 
+    /// <summary>True mientras el perseguidor está atacando.</summary>
     public bool IsThreatActive { get; private set; }
 
     /// <summary>Prepara el cuerpo, los colisionadores y el color, y empieza la embestida.</summary>
+    /// <param name="player">Dron del jugador.</param>
+    /// <param name="warnedPosition">Posición del jugador cuando sonó el aviso.</param>
+    /// <param name="approachSide">Lado por el que entra: -1 izquierda, 1 derecha.</param>
+    /// <param name="approachSpeed">Velocidad de acercamiento.</param>
     public void BeginPursuit(Transform player, Vector2 warnedPosition, float approachSide, float approachSpeed)
     {
         target = player;

@@ -22,6 +22,8 @@ internal static class ScreenFade
     }
 
     /// <summary>Descubre la pantalla poco a poco, aunque el juego esté parado.</summary>
+    /// <param name="overlay">Imagen a pantalla completa.</param>
+    /// <param name="duration">Segundos que tarda.</param>
     public static IEnumerator FadeIn(Image overlay, float duration)
     {
         float elapsed = 0f;

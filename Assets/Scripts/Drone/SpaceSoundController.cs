@@ -9,16 +9,23 @@ public class SpaceSoundController : MonoBehaviour
     private float targetPitch = 1f;
     private readonly GamePauseAudio gamePause = new GamePauseAudio();
 
+    [Header("Clip")]
     [Tooltip("Audio del turbo.")]
     [SerializeField] private AudioClip spaceSound;
+    [Header("Volumen y tono")]
     [Tooltip("Volumen con el turbo, antes de aplicar el ajuste de motores.")]
+    [Range(0f, 1f)]
     [SerializeField] private float activeVolume = 0.55f;
     [Tooltip("Tono al apagarse.")]
+    [Min(0.01f)]
     [SerializeField] private float idlePitch = 0.95f;
     [Tooltip("Tono con el turbo.")]
+    [Min(0.01f)]
     [SerializeField] private float boostPitch = 1.15f;
     [Tooltip("Rapidez con la que entra y sale el sonido.")]
+    [Min(0f)]
     [SerializeField] private float responseSpeed = 10f;
+    [Header("Repetición del turbo")]
     [Tooltip("Segundo del audio al que se vuelve al repetir, para que el arranque suene una sola vez.")]
     [SerializeField, Min(0f)] private float sustainStart = 1.5f;
     [Tooltip("Duración en segundos de la mezcla que disimula la unión al repetir.")]
@@ -122,6 +129,7 @@ public class SpaceSoundController : MonoBehaviour
     }
 
     /// <summary>Reproduce un clip si no está sonando ya.</summary>
+    /// <param name="clip">Clip que se reproduce en bucle.</param>
     public void PlaySound(AudioClip clip)
     {
         if (clip == null || audioSource == null || Time.timeScale == 0f)
@@ -137,6 +145,7 @@ public class SpaceSoundController : MonoBehaviour
     }
 
     /// <summary>Enciende o apaga el sonido del turbo.</summary>
+    /// <param name="isActive">Indica si el turbo está activo.</param>
     public void SetBoostActive(bool isActive)
     {
         targetVolume = isActive ? activeVolume : 0f;

@@ -17,6 +17,8 @@ public class ObstacleMovement : MonoBehaviour
     public float Z => body.position.z;
 
     /// <summary>Coloca el dron, lo prepara para reutilizarlo y lo activa.</summary>
+    /// <param name="position">Punto de aparición.</param>
+    /// <param name="swayAmount">Cuánto se balancea.</param>
     public void Place(Vector3 position, float swayAmount)
     {
         if (body == null)
@@ -46,6 +48,8 @@ public class ObstacleMovement : MonoBehaviour
     }
 
     /// <summary>Acerca el dron y lo balancea alrededor de su carril.</summary>
+    /// <param name="distance">Metros que avanza.</param>
+    /// <param name="step">Segundos del paso de física.</param>
     public void Advance(float distance, float step)
     {
         age += step;
@@ -55,6 +59,7 @@ public class ObstacleMovement : MonoBehaviour
     }
 
     /// <summary>Entrega los puntos del dron la primera vez que se piden.</summary>
+    /// <returns>Los puntos que da, solo la primera vez.</returns>
     public int TakeScore()
     {
         if (scored)

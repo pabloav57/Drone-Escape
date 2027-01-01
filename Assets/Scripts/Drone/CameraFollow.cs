@@ -4,21 +4,28 @@ using UnityEngine;
 /// <summary>Cámara que sigue al dron con suavidad y se sacude cuando este choca.</summary>
 public class CameraFollow : MonoBehaviour
 {
+    [Header("Seguimiento")]
     [Tooltip("Dron al que sigue la cámara.")]
     [SerializeField] private Transform drone;
     [Tooltip("Posición de la cámara respecto al dron.")]
     [SerializeField] private Vector3 offset = new Vector3(0f, 4f, -10f);
     [Tooltip("Segundos que tarda en alcanzar al dron. Más valor, cámara más perezosa.")]
+    [Min(0.01f)]
     [SerializeField] private float positionSmoothTime = 0.2f;
     [Tooltip("Rapidez del giro hacia el dron. Solo con Follow Rotation.")]
+    [Min(0f)]
     [SerializeField] private float rotationSmoothSpeed = 6f;
     [Tooltip("Si se marca, la cámara gira para mirar al dron.")]
     [SerializeField] private bool followRotation = false;
+    [Header("Choque")]
     [Tooltip("Segundos que dura la sacudida al chocar.")]
+    [Min(0.01f)]
     [SerializeField] private float crashShakeDuration = 0.4f;
     [Tooltip("Fuerza de esa sacudida. 0 la quita.")]
+    [Min(0f)]
     [SerializeField] private float crashShakeMagnitude = 0.35f;
     [Tooltip("Grados que se abre el campo de visión al chocar.")]
+    [Min(0f)]
     [SerializeField] private float crashFovKick = 10f;
 
     private Vector3 velocity;

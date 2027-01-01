@@ -3,7 +3,9 @@ using UnityEngine;
 /// <summary>Genera un terreno con ruido Perlin y lo cubre de planos. Ninguna escena ni prefab lo usa ahora.</summary>
 public class TerrainGenerator : MonoBehaviour
 {
+    [Header("Relieve")]
     [Tooltip("Ancho del terreno en muestras de altura.")]
+    [Min(1)]
     [SerializeField] private int width = 512;  // Ancho del terreno
     [Tooltip("Largo del terreno en muestras de altura.")]
     [SerializeField] private int height = 512; // Altura del terreno
@@ -14,6 +16,7 @@ public class TerrainGenerator : MonoBehaviour
     [Tooltip("Plano que se repite sobre el terreno.")]
     [SerializeField] private GameObject planePrefab;  // Prefab de Plane para el terreno
     [Tooltip("Escala de cada plano y separación entre ellos. Al menos 1.")]
+    [Min(1f)]
     [SerializeField] private float planeScale = 2f;  // Escala del Plane
 
     /// <summary>Crea el terreno, su colisionador y los planos.</summary>

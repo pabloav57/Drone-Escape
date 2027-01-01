@@ -29,6 +29,8 @@ internal sealed class SettingsPanel
     public bool IsOpen => panel != null && backdrop.gameObject.activeSelf;
 
     /// <summary>Recibe el menú que la abre y el ambiente de la escena.</summary>
+    /// <param name="menu">Menú principal que abre la ventana.</param>
+    /// <param name="environment">Ambiente de la escena.</param>
     public SettingsPanel(MainMenu menu, EnvironmentStyler environment)
     {
         this.menu = menu;

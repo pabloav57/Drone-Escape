@@ -30,6 +30,8 @@ internal sealed class SkySettings
     public Choice Game => Linked ? Menu : game;
 
     /// <summary>Comparte o separa los cielos sin perder el que se estaba editando.</summary>
+    /// <param name="linked">True para usar el mismo cielo en menú y partida.</param>
+    /// <param name="editingGame">True si se estaba editando el cielo de la partida.</param>
     public void SetLinked(bool linked, bool editingGame)
     {
         if (linked && editingGame)
@@ -57,10 +59,13 @@ internal sealed class SkySettings
     /// <summary>Tipo de cielo y color elegidos.</summary>
     internal sealed class Choice
     {
+        /// <summary>Tipo de cielo.</summary>
         public SkyMode Mode;
+        /// <summary>Posición del color elegido; solo se usa con el cielo de color sólido.</summary>
         public int ColorIndex;
 
         /// <summary>Carga una elección guardada.</summary>
+        /// <param name="key">Prefijo con el que se guardan las preferencias.</param>
         public Choice(string key)
         {
             Mode = (SkyMode)Mathf.Clamp(PlayerPrefs.GetInt(key), 0, (int)SkyMode.Storm);
@@ -68,6 +73,7 @@ internal sealed class SkySettings
         }
 
         /// <summary>Copia la elección de otro cielo.</summary>
+        /// <param name="source">Elección que se copia.</param>
         public void CopyFrom(Choice source)
         {
             Mode = source.Mode;
@@ -75,6 +81,7 @@ internal sealed class SkySettings
         }
 
         /// <summary>Guarda el tipo de cielo y el color.</summary>
+        /// <param name="key">Prefijo con el que se guardan las preferencias.</param>
         public void Save(string key)
         {
             PlayerPrefs.SetInt(key, (int)Mode);

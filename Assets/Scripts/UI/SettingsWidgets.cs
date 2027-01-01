@@ -19,6 +19,8 @@ internal sealed class SettingsWidgets
     public List<Button> Buttons { get; } = new List<Button>();
 
     /// <summary>Recibe la letra y el fondo de botón que usa el menú.</summary>
+    /// <param name="font">Letra de los textos.</param>
+    /// <param name="buttonSprite">Fondo de los botones.</param>
     public SettingsWidgets(Font font, Sprite buttonSprite)
     {
         this.font = font;
@@ -26,6 +28,15 @@ internal sealed class SettingsWidgets
     }
 
     /// <summary>Crea un botón con texto y lo añade a la navegación por teclado.</summary>
+    /// <param name="root">Contenedor de la ficha.</param>
+    /// <param name="name">Nombre del objeto.</param>
+    /// <param name="text">Texto del botón.</param>
+    /// <param name="x">Posición horizontal desde el centro.</param>
+    /// <param name="y">Posición vertical desde el centro.</param>
+    /// <param name="width">Ancho.</param>
+    /// <param name="action">Acción al pulsarlo.</param>
+    /// <param name="fontSize">Tamaño de la letra.</param>
+    /// <returns>El botón creado.</returns>
     public Button Button(RectTransform root, string name, string text, float x, float y, float width,
         UnityAction action, int fontSize = 24)
     {
@@ -49,6 +60,13 @@ internal sealed class SettingsWidgets
     }
 
     /// <summary>Crea un texto centrado.</summary>
+    /// <param name="parent">Objeto que lo contiene.</param>
+    /// <param name="title">Texto visible.</param>
+    /// <param name="x">Posición horizontal desde el centro.</param>
+    /// <param name="y">Posición vertical desde el centro.</param>
+    /// <param name="width">Ancho.</param>
+    /// <param name="size">Tamaño de la letra.</param>
+    /// <returns>El texto creado.</returns>
     public Text Label(RectTransform parent, string title, float x, float y, float width, int size)
     {
         Text label = Create<Text>(parent, "Label", x, y, width, 60);
@@ -63,6 +81,14 @@ internal sealed class SettingsWidgets
 
     /// <summary>Crea una barra con su nombre, su valor y los botones - y +.</summary>
     /// <param name="amount">Texto que muestra el valor.</param>
+    /// <param name="root">Contenedor de la ficha.</param>
+    /// <param name="title">Nombre de la fila.</param>
+    /// <param name="y">Posición vertical desde el centro.</param>
+    /// <param name="min">Valor mínimo.</param>
+    /// <param name="max">Valor máximo.</param>
+    /// <param name="value">Valor inicial.</param>
+    /// <param name="apply">Se llama con cada valor nuevo.</param>
+    /// <returns>La barra creada.</returns>
     public Slider Range(RectTransform root, string title, float y, int min, int max, int value,
         UnityAction<int> apply, out Text amount)
     {
@@ -96,6 +122,13 @@ internal sealed class SettingsWidgets
     }
 
     /// <summary>Crea un botón con indicador Sí o No y devuelve el texto del indicador.</summary>
+    /// <param name="root">Contenedor de la ficha.</param>
+    /// <param name="name">Nombre del objeto.</param>
+    /// <param name="title">Texto del botón.</param>
+    /// <param name="x">Posición horizontal desde el centro.</param>
+    /// <param name="y">Posición vertical desde el centro.</param>
+    /// <param name="action">Acción al pulsarlo.</param>
+    /// <returns>El texto del indicador.</returns>
     public Text Switch(RectTransform root, string name, string title, float x, float y, UnityAction action)
     {
         Button button = Button(root, name, title, x, y, 390, action, 23);
@@ -108,6 +141,8 @@ internal sealed class SettingsWidgets
     }
 
     /// <summary>Actualiza el indicador Sí o No.</summary>
+    /// <param name="state">Texto del indicador.</param>
+    /// <param name="on">Estado que muestra.</param>
     public static void ShowState(Text state, bool on)
     {
         state.text = on ? "Sí" : "No";
@@ -116,6 +151,8 @@ internal sealed class SettingsWidgets
     }
 
     /// <summary>Resalta un botón como elegido.</summary>
+    /// <param name="button">Botón que se modifica.</param>
+    /// <param name="active">Indica si está elegido.</param>
     public static void Mark(Button button, bool active)
     {
         button.image.color = active ? Accent : Tile;
@@ -125,6 +162,9 @@ internal sealed class SettingsWidgets
     }
 
     /// <summary>Crea un contenedor vacío del tamaño de la ficha.</summary>
+    /// <param name="root">Ficha que lo contiene.</param>
+    /// <param name="name">Nombre del objeto.</param>
+    /// <returns>El contenedor creado.</returns>
     public static RectTransform Group(RectTransform root, string name)
     {
         var child = new GameObject(name, typeof(RectTransform));
@@ -136,6 +176,13 @@ internal sealed class SettingsWidgets
     }
 
     /// <summary>Crea un objeto de interfaz con el componente gráfico indicado.</summary>
+    /// <param name="parent">Objeto que lo contiene.</param>
+    /// <param name="name">Nombre del objeto.</param>
+    /// <param name="x">Posición horizontal desde el centro.</param>
+    /// <param name="y">Posición vertical desde el centro.</param>
+    /// <param name="width">Ancho.</param>
+    /// <param name="height">Alto.</param>
+    /// <returns>El componente creado.</returns>
     public static T Create<T>(Transform parent, string name, float x, float y, float width, float height)
         where T : Graphic
     {

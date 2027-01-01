@@ -9,6 +9,7 @@ using UnityEngine.UI;
 public class HudEffects : MonoBehaviour
 {
     [Tooltip("Tamaño que alcanza el marcador al sumar puntos. 1 lo deja sin animación.")]
+    [Min(1f)]
     [SerializeField] private float scorePopScale = 1.18f;
 
     [Tooltip("Segundos que dura el salto del marcador. Más valor, animación más lenta.")]
@@ -105,6 +106,7 @@ public class HudEffects : MonoBehaviour
     }
 
     /// <summary>Crea la capa roja del choque. Se llama la última para que quede por encima.</summary>
+    /// <param name="parent">Lienzo donde se crea.</param>
     public void CreateImpactFlash(Transform parent)
     {
         if (impactFlashImage != null)

@@ -52,6 +52,7 @@ internal static class RunSettings
     }
 
     /// <summary>Guarda el modo de juego.</summary>
+    /// <param name="mode">Modo de juego.</param>
     public static void SelectMode(FlightMode mode)
     {
         PlayerPrefs.SetInt(ModeKey, (int)mode);
@@ -59,24 +60,32 @@ internal static class RunSettings
     }
 
     /// <summary>Guarda la dificultad.</summary>
+    /// <param name="difficulty">Nivel de dificultad, desde 0.</param>
     public static void SelectDifficulty(int difficulty)
     {
         PlayerPrefs.SetInt(DifficultyKey, difficulty);
     }
 
     /// <summary>Guarda el tipo de control.</summary>
+    /// <param name="control">Control elegido.</param>
     public static void SelectControl(FlightControl control)
     {
         PlayerPrefs.SetInt(ControlKey, (int)control);
     }
 
     /// <summary>Récord de un modo y dificultad; 0 si no hay.</summary>
+    /// <param name="mode">Modo de juego.</param>
+    /// <param name="difficulty">Nivel de dificultad, desde 0.</param>
+    /// <returns>El récord guardado, o 0.</returns>
     public static int GetBestScore(FlightMode mode, int difficulty)
     {
         return PlayerPrefs.GetInt(BestScoreKey(mode, difficulty), 0);
     }
 
     /// <summary>Guarda el récord de un modo y dificultad.</summary>
+    /// <param name="mode">Modo de juego.</param>
+    /// <param name="difficulty">Nivel de dificultad, desde 0.</param>
+    /// <param name="score">Nuevo récord.</param>
     public static void SaveBestScore(FlightMode mode, int difficulty, int score)
     {
         PlayerPrefs.SetInt(BestScoreKey(mode, difficulty), score);

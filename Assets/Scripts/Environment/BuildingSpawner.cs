@@ -4,42 +4,64 @@ using UnityEngine;
 /// <summary>Genera los obstáculos laterales (edificios, árboles o montañas) por delante del dron y los reutiliza.</summary>
 public class BuildingSpawner : MonoBehaviour
 {
+    [Header("Referencias")]
     [Tooltip("Cubo base de cada obstáculo lateral.")]
     [SerializeField] private GameObject buildingPrefab;
     [Tooltip("Dron del jugador.")]
     [SerializeField] private Transform drone;
+    [Header("Distancias")]
     [Tooltip("Distancia por delante del dron hasta la que se construye la ciudad. La niebla oculta lo que aparece tan lejos.")]
+    [Min(0f)]
     [SerializeField] private float visibleDistance = 260f;
     [Tooltip("Cuánto debe quedar por detrás del dron un edificio, y también su sombra, para retirarlo. La cámara va a unas 7 unidades.")]
+    [Min(0f)]
     [SerializeField] private float removeBehindDistance = 10f;
     [Tooltip("Distancia por delante del dron a la que empiezan los primeros edificios.")]
+    [Min(0f)]
     [SerializeField] private float firstBuildingDistance = 20f;
     [Tooltip("Hueco medio entre dos edificios del mismo lado al empezar la partida.")]
+    [Min(0f)]
     [SerializeField] private float startGap = 20f;
     [Tooltip("Hueco medio al alcanzar la dificultad máxima.")]
+    [Min(0f)]
     [SerializeField] private float minGap = 8f;
+    [Header("Velocidad")]
     [Tooltip("Velocidad a la que se acercan al empezar, antes de dificultad y modo.")]
+    [Min(0f)]
     [SerializeField] private float buildingSpeed = 5f;
     [Tooltip("Velocidad al alcanzar la dificultad máxima.")]
+    [Min(0f)]
     [SerializeField] private float maxBuildingSpeed = 12f;
+    [Header("Tamaño y paso central")]
     [Tooltip("Altura mínima de un edificio.")]
+    [Min(1f)]
     [SerializeField] private float minHeight = 10f;
     [Tooltip("Altura máxima de un edificio.")]
+    [Min(1f)]
     [SerializeField] private float maxHeight = 30f;
     [Tooltip("Ancho mínimo.")]
+    [Min(1f)]
     [SerializeField] private float minWidth = 5f;
     [Tooltip("Ancho máximo.")]
+    [Min(1f)]
     [SerializeField] private float maxWidth = 15f;
     [Tooltip("Anchura total de la franja donde salen edificios.")]
+    [Min(0f)]
     [SerializeField] private float areaWidth = 50f;
     [Tooltip("Paso central libre de edificios.")]
+    [Min(0f)]
     [SerializeField] private float centralSafeWidth = 24f;
     [Tooltip("Margen extra entre el paso central y cada edificio.")]
+    [Min(0f)]
     [SerializeField] private float safeLaneMargin = 8f;
+    [Header("Dificultad y reserva")]
     [Tooltip("Segundos hasta la dificultad máxima.")]
+    [Min(1f)]
     [SerializeField] private float difficultyRampDuration = 120f;
     [Tooltip("Edificios creados al empezar.")]
+    [Min(0)]
     [SerializeField] private int poolSize = 10;
+    [Header("Fachadas")]
     [Tooltip("Márcalo para pintar fachadas con ventanas.")]
     [SerializeField] private bool stylizeBuildings = true;
     [Tooltip("Colores de las fachadas.")]

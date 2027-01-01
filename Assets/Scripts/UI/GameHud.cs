@@ -8,6 +8,7 @@ using UnityEngine.UI;
 /// </summary>
 public class GameHud : MonoBehaviour
 {
+    [Header("Marcadores")]
     [Tooltip("Texto del tiempo de vuelo.")]
     [SerializeField] private TextMeshProUGUI timerText;
 
@@ -26,6 +27,7 @@ public class GameHud : MonoBehaviour
     [Tooltip("Texto del objetivo. Su fuente se usa también en los avisos y botones creados por código.")]
     [SerializeField] private TextMeshProUGUI objectiveText;
 
+    [Header("Turbo")]
     [Tooltip("Texto del aviso de turbo.")]
     [SerializeField] private TextMeshProUGUI turboText;
 
@@ -50,6 +52,7 @@ public class GameHud : MonoBehaviour
     public TextMeshProUGUI TimerText => timerText;
 
     /// <summary>Adapta el Canvas al móvil y, en el tutorial, oculta puntos y récord.</summary>
+    /// <param name="isTutorial">Indica si es el tutorial.</param>
     public void Initialize(bool isTutorial)
     {
         Canvas parentCanvas = FindAnyObjectByType<Canvas>();
@@ -70,6 +73,9 @@ public class GameHud : MonoBehaviour
     }
 
     /// <summary>Actualiza tiempo, puntos y récord.</summary>
+    /// <param name="elapsedTime">Segundos de vuelo.</param>
+    /// <param name="score">Obstáculos superados en la partida.</param>
+    /// <param name="bestScore">Récord.</param>
     public void ShowStats(float elapsedTime, int score, int bestScore)
     {
         if (timerText != null)
@@ -89,6 +95,9 @@ public class GameHud : MonoBehaviour
     }
 
     /// <summary>Muestra el modo y, en Persecución, cuánto queda de la fase actual.</summary>
+    /// <param name="mode">Nombre del modo.</param>
+    /// <param name="phase">Fase de la persecución.</param>
+    /// <param name="remainingTime">Segundos que quedan de la fase.</param>
     internal void ShowMode(string mode, PursuitPhase phase, float remainingTime)
     {
         if (gameModeText == null)
@@ -110,6 +119,8 @@ public class GameHud : MonoBehaviour
 
     /// <summary>Muestra el objetivo de la etapa y su progreso.</summary>
     /// <param name="header">Rótulo superior: etapa y zona, u "OBJETIVO" en el tutorial.</param>
+    /// <param name="title">Nombre del objetivo.</param>
+    /// <param name="progress">Texto del progreso.</param>
     public void ShowObjective(string header, string title, string progress)
     {
         if (objectiveText == null)
@@ -122,6 +133,8 @@ public class GameHud : MonoBehaviour
     }
 
     /// <summary>Muestra u oculta el panel del turbo e indica si está activo.</summary>
+    /// <param name="visible">Indica si se muestra.</param>
+    /// <param name="active">Indica si está activo.</param>
     public void ShowTurbo(bool visible, bool active)
     {
         if (turboText == null || turboPanel == null)
@@ -141,6 +154,7 @@ public class GameHud : MonoBehaviour
     }
 
     /// <summary>Escribe la instrucción sobre el dron; vacía para ocultarla.</summary>
+    /// <param name="instruction">Texto; vacío para ocultarlo.</param>
     public void ShowInstruction(string instruction)
     {
         if (flightInstructionText != null && flightInstructionText.text != instruction)

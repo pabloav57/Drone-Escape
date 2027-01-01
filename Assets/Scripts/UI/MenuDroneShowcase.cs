@@ -3,6 +3,7 @@ using UnityEngine;
 /// <summary>Muestra el dron del menú principal a un lado del panel, girando y flotando, para ver la skin elegida.</summary>
 public class MenuDroneShowcase : MonoBehaviour
 {
+    [Header("Dron del menú")]
     [Tooltip("Posición horizontal en pantalla: 0 es el borde izquierdo y 1 el derecho.")]
     [SerializeField, Range(0f, 1f)] private float screenPosition = 0.15f;
     [Tooltip("Grados que gira por segundo.")]

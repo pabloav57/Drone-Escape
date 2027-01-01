@@ -27,6 +27,10 @@ internal sealed class SettingsLandscapePage
 
     /// <summary>Crea las tres secciones de la ficha.</summary>
     /// <param name="backdrop">Fondo de la ventana, que se aclara para ver el cielo de partida.</param>
+    /// <param name="widgets">Creador de controles de la ventana.</param>
+    /// <param name="root">Contenedor de la ficha.</param>
+    /// <param name="environment">Ambiente de la escena.</param>
+    /// <param name="menu">Menú principal que abre la ventana.</param>
     public SettingsLandscapePage(SettingsWidgets widgets, RectTransform root, EnvironmentStyler environment,
         MainMenu menu, Image backdrop)
     {
@@ -104,6 +108,7 @@ internal sealed class SettingsLandscapePage
     }
 
     /// <summary>Muestra una de las tres secciones del paisaje.</summary>
+    /// <param name="index">Sección: 0 cielo del menú, 1 cielo de partida, 2 suelo.</param>
     public void Show(int index)
     {
         section = index;

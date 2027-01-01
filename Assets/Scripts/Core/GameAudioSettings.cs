@@ -22,18 +22,21 @@ public static class GameAudioSettings
     }
 
     /// <summary>Volumen general guardado, de 0 a 1.</summary>
+    /// <returns>Volumen entre 0 y 1.</returns>
     public static float GetMasterVolume()
     {
         return PlayerPrefs.GetFloat(MasterVolumeKey, 0.8f);
     }
 
     /// <summary>Indica si el sonido está silenciado.</summary>
+    /// <returns>True si está silenciado.</returns>
     public static bool GetMuted()
     {
         return PlayerPrefs.GetInt(MutedKey, 0) == 1;
     }
 
     /// <summary>Guarda el volumen general y lo aplica.</summary>
+    /// <param name="value">Volumen entre 0 y 1.</param>
     public static void SetMasterVolume(float value)
     {
         value = Mathf.Clamp01(value);
@@ -43,6 +46,7 @@ public static class GameAudioSettings
     }
 
     /// <summary>Guarda el silencio y lo aplica.</summary>
+    /// <param name="value">True para silenciar.</param>
     public static void SetMuted(bool value)
     {
         PlayerPrefs.SetInt(MutedKey, value ? 1 : 0);
@@ -51,12 +55,15 @@ public static class GameAudioSettings
     }
 
     /// <summary>Texto con el volumen o «Silenciado».</summary>
+    /// <returns>Porcentaje, o el aviso de silencio.</returns>
     public static string GetStatusText()
     {
         return GetMuted() ? "Silenciado" : Mathf.RoundToInt(GetMasterVolume() * 100f) + "%";
     }
 
     /// <summary>Con el sonido silenciado atenúa la barra y cambia el color del texto.</summary>
+    /// <param name="slider">Barra de volumen.</param>
+    /// <param name="statusLabel">Texto del estado.</param>
     public static void ShowMutedState(Slider slider, Graphic statusLabel)
     {
         bool muted = GetMuted();

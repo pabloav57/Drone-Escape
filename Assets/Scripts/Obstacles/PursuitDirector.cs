@@ -10,6 +10,7 @@ public class PursuitDirector : MonoBehaviour
     /// <summary>Final de la tregua sin drones normales, para que pase el último antes de la embestida.</summary>
     private const float ClearingSeconds = 3.5f;
 
+    [Header("Perseguidor")]
     [Tooltip("Prefab del dron perseguidor. Sin él no hay persecución.")]
     [SerializeField] private GameObject erraticDronePrefab;
 

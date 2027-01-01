@@ -10,12 +10,14 @@ public class GameAudio : MonoBehaviour
 {
     private const int SampleRate = 44100;
 
+    [Header("Clips")]
     [Tooltip("Sonido al terminar la cuenta atrás. Sin clip, la partida empieza en silencio.")]
     [SerializeField] private AudioClip gameStartClip;
 
     [Tooltip("Sonido al chocar. Sin clip, el \"Game Over\" no suena.")]
     [SerializeField] private AudioClip gameOverClip;
 
+    [Header("Volumen")]
     [Tooltip("Volumen del sonido de inicio, de 0 (mudo) a 1. El volumen general del menú se aplica encima.")]
     [SerializeField, Range(0f, 1f)] private float gameStartVolume = 0.75f;
 

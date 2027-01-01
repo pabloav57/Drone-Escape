@@ -14,6 +14,7 @@ public class GameController : MonoBehaviour
 {
     private static int restartBuildIndex = -1;
 
+    [Header("Referencias")]
     [Tooltip("Panel inicial de la escena, que se oculta al empezar.")]
     [SerializeField] private GameObject startMenu;
     [Tooltip("Texto de la cuenta atrás.")]
@@ -22,13 +23,18 @@ public class GameController : MonoBehaviour
     [SerializeField] private Transform drone;
     [Tooltip("Imagen a pantalla completa para el fundido.")]
     [SerializeField] private Image transitionOverlay;
+    [Header("Escenas y transiciones")]
     [Tooltip("Nombre de la escena del menú principal.")]
     [SerializeField] private string mainMenuSceneName = "MainScene";
     [Tooltip("Segundos del fundido de entrada.")]
+    [Min(0.01f)]
     [SerializeField] private float transitionDuration = 0.3f;
+    [Header("Cuenta atrás")]
     [Tooltip("Cuánto crece el número de la cuenta atrás.")]
+    [Min(1f)]
     [SerializeField] private float countdownPopScale = 1.2f;
     [Tooltip("Rapidez del latido de ese número.")]
+    [Min(0f)]
     [SerializeField] private float countdownPulseSpeed = 8f;
 
     private float elapsedTime;
@@ -301,6 +307,7 @@ public class GameController : MonoBehaviour
     }
 
     /// <summary>Suma puntos y guarda el récord si se supera.</summary>
+    /// <param name="amount">Puntos que se suman.</param>
     public void AddObstaclePoint(int amount = 1)
     {
         if (!IsPlaying || IsTutorial || amount <= 0)
@@ -316,12 +323,15 @@ public class GameController : MonoBehaviour
     }
 
     /// <summary>Efectos del choque.</summary>
+    /// <param name="worldPosition">Punto del choque.</param>
     public void PlayImpactFeedback(Vector3 worldPosition)
     {
         effects.PlayImpact(worldPosition);
     }
 
     /// <summary>Recibe la fase de la persecución.</summary>
+    /// <param name="phase">Fase actual.</param>
+    /// <param name="remainingTime">Segundos que le quedan.</param>
     internal void SetPursuitStatus(PursuitPhase phase, float remainingTime)
     {
         pursuitPhase = phase;
@@ -381,6 +391,8 @@ public class GameController : MonoBehaviour
     }
 
     /// <summary>Indica si hay un botón de vuelo en ese punto de la pantalla.</summary>
+    /// <param name="position">Punto de la pantalla, en píxeles.</param>
+    /// <returns>True si hay un botón en ese punto.</returns>
     public bool IsFlightButtonUnder(Vector2 position)
     {
         return IsPlaying && flightButtons.Contains(position);

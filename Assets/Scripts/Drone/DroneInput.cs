@@ -8,9 +8,11 @@ public class DroneInput : MonoBehaviour
 {
     [Header("Control por inclinación (móvil)")]
     [Tooltip("Grados de inclinación con los que el dron alcanza la velocidad máxima. Menos grados, más sensible.")]
+    [Min(1f)]
     [SerializeField] private float fullTiltAngle = 20f;
 
     [Tooltip("Grados alrededor de la postura inicial que se ignoran, para que el dron se quede quieto.")]
+    [Min(0f)]
     [SerializeField] private float tiltDeadZone = 3f;
 
     [Tooltip("Márcalo para que alejar el móvil baje el dron en vez de subirlo.")]

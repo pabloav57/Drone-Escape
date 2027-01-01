@@ -5,47 +5,63 @@ using UnityEngine;
 [RequireComponent(typeof(Rigidbody))]
 public class DroneController : MonoBehaviour
 {
+    [Header("Velocidad")]
     [Tooltip("Velocidad hacia los lados.")]
+    [Min(0f)]
     [SerializeField] private float lateralSpeed = 5f;
 
     [Tooltip("Velocidad al subir y bajar.")]
+    [Min(0f)]
     [SerializeField] private float verticalSpeed = 5f;
 
     [Tooltip("Velocidad de avance sin turbo. El generador de obstáculos también la usa.")]
+    [Min(0f)]
     [SerializeField] private float forwardSpeed = 8f;
 
     [Tooltip("Multiplicador de velocidad de avance mientras mantienes pulsado Espacio.")]
     [Min(1f)]
     [SerializeField] private float turboMultiplier = 1.75f;
 
+    [Header("Inclinación y suavizado")]
     [Tooltip("Grados que se inclina el dron al moverse a un lado.")]
+    [Min(0f)]
     [SerializeField] private float tiltAngle = 30f;
 
     [Tooltip("Rapidez con la que se inclina y se endereza. Más alto, más brusco.")]
+    [Min(0f)]
     [SerializeField] private float tiltSmoothness = 8f;
 
     [Tooltip("Rapidez con la que alcanza la velocidad pedida. Más bajo, más inercia.")]
+    [Min(0f)]
     [SerializeField] private float movementSmoothness = 10f;
 
+    [Header("Límites de vuelo")]
     [Tooltip("Distancia máxima a cada lado. Al empezar, nunca queda por debajo de 36.")]
+    [Min(0f)]
     [SerializeField] private float horizontalLimit = 36f;
 
     [Tooltip("Altura mínima de vuelo.")]
+    [Min(0f)]
     [SerializeField] private float minHeight = 1.5f;
 
     [Tooltip("Altura máxima de vuelo.")]
+    [Min(0f)]
     [SerializeField] private float maxHeight = 18f;
 
+    [Header("Choque y desestabilización")]
     [Tooltip("Color que toma el dron al chocar.")]
     [SerializeField] private Color crashTint = new Color(1f, 0.3f, 0.3f, 1f);
 
     [Tooltip("Segundos que dura ese color.")]
+    [Min(0f)]
     [SerializeField] private float crashFlashDuration = 0.35f;
 
     [Tooltip("Rapidez con la que se recupera tras el empujón del perseguidor.")]
+    [Min(0f)]
     [SerializeField] private float instabilityRecoverySpeed = 2.4f;
 
     [Tooltip("Fuerza máxima de ese empujón.")]
+    [Min(0f)]
     [SerializeField] private float maxInstability = 0.85f;
 
     private bool isColliding;
@@ -58,6 +74,7 @@ public class DroneController : MonoBehaviour
     private Coroutine crashFlashRoutine;
     private DroneSkinController skinController;
 
+    [Header("Referencias")]
     [Tooltip("Sonido del turbo.")]
     [SerializeField] private SpaceSoundController spaceSoundController;
 
@@ -179,6 +196,7 @@ public class DroneController : MonoBehaviour
     }
 
     /// <summary>Empuja el dron, como cuando pasa cerca el perseguidor.</summary>
+    /// <param name="impulse">Empuje que se suma a la dirección.</param>
     public void ApplyInstability(Vector2 impulse)
     {
         if (isColliding)

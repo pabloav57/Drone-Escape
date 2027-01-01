@@ -59,6 +59,7 @@ internal sealed class FlightGround
     }
 
     /// <summary>Fija la intensidad de las balizas de la pista.</summary>
+    /// <param name="intensity">Brillo de las balizas, de 0 a 1.</param>
     public void SetMarkerIntensity(float intensity)
     {
         properties.SetFloat(MarkerIntensity, intensity);
@@ -124,6 +125,8 @@ internal sealed class FlightGround
         public readonly Color fogColor;
 
         /// <summary>Guarda los dos colores.</summary>
+        /// <param name="skyColor">Color del cielo en este terreno.</param>
+        /// <param name="fogColor">Color de la niebla en este terreno.</param>
         public Biome(Color skyColor, Color fogColor)
         {
             this.skyColor = skyColor;

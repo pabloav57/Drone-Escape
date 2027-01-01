@@ -10,12 +10,14 @@ using UnityEngine.UI;
 /// </summary>
 public class GameMenu : MonoBehaviour
 {
+    [Header("Ventana")]
     [Tooltip("Panel de la ventana. Sin él no se muestran ni la pausa ni el \"Game Over\".")]
     [SerializeField] private GameObject gameOverMenu;
 
     [Tooltip("Texto central de la ventana. Su tamaño y posición se ajustan por código al empezar.")]
     [SerializeField] private TextMeshProUGUI gameOverText;
 
+    [Header("Botones")]
     [Tooltip("Botón para reintentar. La fila de botones se coloca en el objeto que lo contiene.")]
     [SerializeField] private Button restartButton;
 
@@ -28,6 +30,7 @@ public class GameMenu : MonoBehaviour
     [Tooltip("Botón para cerrar el juego.")]
     [SerializeField] private Button exitButton;
 
+    [Header("Sonido")]
     [Tooltip("Barra de volumen. Si se deja vacía, se crea por código; si se asigna, se respeta su aspecto.")]
     [SerializeField] private Slider volumeSlider;
 

@@ -32,6 +32,8 @@ internal sealed class MenuAnimations
     }
 
     /// <summary>Hace latir el botón Empezar.</summary>
+    /// <param name="speed">Rapidez del latido.</param>
+    /// <param name="amount">Cuánto crece.</param>
     public void PulseButton(float speed, float amount)
     {
         if (button != null)
@@ -41,6 +43,8 @@ internal sealed class MenuAnimations
     }
 
     /// <summary>Hace flotar los textos, cada uno desfasado del anterior.</summary>
+    /// <param name="speed">Rapidez del movimiento.</param>
+    /// <param name="amount">Recorrido en píxeles.</param>
     public void FloatTexts(float speed, float amount)
     {
         for (int i = 0; i < floating.Count; i++)

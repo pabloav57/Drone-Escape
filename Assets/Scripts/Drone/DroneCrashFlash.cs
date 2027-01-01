@@ -7,6 +7,7 @@ internal sealed class DroneCrashFlash
     private readonly Renderer[] renderers;
 
     /// <summary>Recibe las partes del dron que se tiñen.</summary>
+    /// <param name="renderers">Partes del dron que se tiñen.</param>
     public DroneCrashFlash(Renderer[] renderers)
     {
         this.renderers = renderers;

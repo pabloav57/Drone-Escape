@@ -7,6 +7,7 @@ internal static class FlightInstructions
     /// <param name="elapsedTime">Segundos de vuelo, que marcan el paso del tutorial.</param>
     /// <param name="control">Control elegido.</param>
     /// <param name="pursuitPhase">Fase de la persecución.</param>
+    /// <returns>La indicación, o un texto vacío.</returns>
     public static string Get(bool isPlaying, bool isTutorial, float elapsedTime, FlightControl control, PursuitPhase pursuitPhase)
     {
         if (isPlaying && isTutorial)

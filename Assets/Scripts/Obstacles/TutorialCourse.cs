@@ -13,6 +13,7 @@ internal static class TutorialCourse
     /// <param name="start">Posición del jugador al empezar.</param>
     /// <param name="centerX">Centro del recorrido.</param>
     /// <param name="closingSpeed">Velocidad a la que se acercan el jugador y los drones.</param>
+    /// <returns>Posiciones de los obstáculos del tutorial.</returns>
     public static IEnumerable<Vector3> Positions(Vector3 start, float centerX, float closingSpeed)
     {
         yield return new Vector3(centerX, start.y, start.z + closingSpeed * FirstDroneSeconds);

@@ -11,6 +11,7 @@ public class ObstacleSpawner : MonoBehaviour
     private const float WavePauseScale = 0.65f;
     private const float FirstDroneDistance = 90f;
 
+    [Header("Referencias")]
     [Tooltip("Drones que pueden aparecer. Se elige uno al azar.")]
     [SerializeField] private GameObject[] obstaclePrefabs;
 
@@ -20,13 +21,17 @@ public class ObstacleSpawner : MonoBehaviour
     [Tooltip("Partida a la que se suman los puntos. Si está vacío, se busca al empezar.")]
     [SerializeField] private GameController gameController;
 
+    [Header("Aparición")]
     [Tooltip("Segundos entre oleadas al empezar, antes de aplicar dificultad y modo.")]
+    [Min(0.01f)]
     [SerializeField] private float baseSpawnInterval = 3.2f;
 
     [Tooltip("Segundos entre oleadas al final de la rampa de dificultad.")]
+    [Min(0.01f)]
     [SerializeField] private float minSpawnInterval = 1.5f;
 
     [Tooltip("Distancia mínima a la que aparece un dron.")]
+    [Min(0f)]
     [SerializeField] private float obstacleDistance = 64f;
 
     [Tooltip("Distancia a la que aparecen los drones, lo bastante lejos para que los tape la niebla.")]
@@ -35,16 +40,21 @@ public class ObstacleSpawner : MonoBehaviour
     [Tooltip("Desviación máxima, a los lados y en altura, respecto a la posición del jugador.")]
     [SerializeField] private Vector2 spawnSpread = new Vector2(4.5f, 1.5f);
 
+    [Header("Velocidad y dificultad")]
     [Tooltip("Velocidad de los drones al empezar.")]
+    [Min(0f)]
     [SerializeField] private float baseObstacleSpeed = 15f;
 
     [Tooltip("Velocidad de los drones al final de la rampa.")]
+    [Min(0f)]
     [SerializeField] private float maxObstacleSpeed = 27f;
 
     [Tooltip("Segundos hasta alcanzar la dificultad máxima.")]
+    [Min(1f)]
     [SerializeField] private float difficultyRampDuration = 90f;
 
     [Tooltip("Drones creados al empezar para reutilizarlos.")]
+    [Min(0)]
     [SerializeField] private int poolSize = 18;
 
     private readonly Queue<ObstacleMovement> pool = new Queue<ObstacleMovement>();

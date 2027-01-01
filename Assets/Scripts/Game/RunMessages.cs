@@ -9,6 +9,7 @@ internal static class RunMessages
     /// <param name="best">Récord.</param>
     /// <param name="time">Segundos de vuelo.</param>
     /// <param name="keyboard">Indica si hay que explicar la tecla para reanudar.</param>
+    /// <returns>Texto con formato para la ventana.</returns>
     public static string Pause(bool tutorial, string stageLabel, int score, string objective, int best, float time, bool keyboard)
     {
         return
@@ -22,6 +23,8 @@ internal static class RunMessages
     }
 
     /// <summary>Texto del final del tutorial.</summary>
+    /// <param name="completed">Indica si se completó el recorrido.</param>
+    /// <returns>Texto con formato para la ventana.</returns>
     public static string Tutorial(bool completed)
     {
         return completed
@@ -38,6 +41,7 @@ internal static class RunMessages
     /// <param name="best">Récord.</param>
     /// <param name="time">Segundos de vuelo.</param>
     /// <param name="keyboard">Indica si hay que explicar las teclas para reiniciar.</param>
+    /// <returns>Texto con formato para la ventana.</returns>
     public static string GameOver(string stageLabel, bool newRecord, int completedStages, string pursuitProgress,
         int score, int best, float time, bool keyboard)
     {

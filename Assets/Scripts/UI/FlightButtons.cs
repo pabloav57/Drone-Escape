@@ -8,12 +8,15 @@ public class FlightButtons : MonoBehaviour
 {
     [Header("Botones táctiles (Pausa y Recentrar)")]
     [Tooltip("Alto de cada botón. Súbelo si cuesta acertar con el dedo.")]
+    [Min(1f)]
     [SerializeField] private float flightButtonHeight = 84f;
 
     [Tooltip("Separación entre los botones y el panel del tiempo.")]
+    [Min(0f)]
     [SerializeField] private float flightButtonSpacing = 12f;
 
     [Tooltip("Tamaño de letra de los botones.")]
+    [Min(1f)]
     [SerializeField] private float flightButtonFontSize = 26f;
 
     private Button pauseButton;
@@ -39,6 +42,8 @@ public class FlightButtons : MonoBehaviour
     }
 
     /// <summary>Indica si un punto de la pantalla cae sobre alguno de los botones.</summary>
+    /// <param name="position">Punto de la pantalla, en píxeles.</param>
+    /// <returns>True si hay un botón en ese punto.</returns>
     public bool Contains(Vector2 position)
     {
         return pauseButton != null &&
@@ -48,6 +53,7 @@ public class FlightButtons : MonoBehaviour
 
     /// <summary>Coloca los botones bajo el panel del tiempo, dentro de la zona segura, y los muestra u oculta.
     /// Se llama en cada fotograma por si cambia el tamaño de la pantalla o se gira el móvil.</summary>
+    /// <param name="visible">Indica si deben verse.</param>
     public void Refresh(bool visible)
     {
         if (pauseButton == null)

@@ -14,6 +14,8 @@ internal sealed class RunScore
     public bool ReachedNewRecord { get; private set; }
 
     /// <summary>Carga el récord guardado.</summary>
+    /// <param name="mode">Modo de juego.</param>
+    /// <param name="difficulty">Nivel de dificultad, desde 0.</param>
     public RunScore(FlightMode mode, int difficulty)
     {
         this.mode = mode;
@@ -26,6 +28,7 @@ internal sealed class RunScore
 
     /// <summary>Suma puntos y guarda el récord si se supera.</summary>
     /// <returns>Verdadero si la puntuación es un récord nuevo.</returns>
+    /// <param name="amount">Puntos que se suman.</param>
     public bool Add(int amount)
     {
         Current += amount;

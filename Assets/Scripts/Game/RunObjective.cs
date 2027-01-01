@@ -63,6 +63,8 @@ internal class RunObjective
 
     /// <summary>Comprueba si la meta se acaba de cumplir.</summary>
     /// <returns>Verdadero solo la vez en que se cumple.</returns>
+    /// <param name="score">Obstáculos superados en la partida.</param>
+    /// <param name="elapsedTime">Segundos de vuelo.</param>
     public bool TryComplete(int score, float elapsedTime)
     {
         if (IsCompleted)
@@ -83,6 +85,9 @@ internal class RunObjective
     }
 
     /// <summary>Texto con lo que se lleva conseguido.</summary>
+    /// <param name="score">Obstáculos superados en la partida.</param>
+    /// <param name="elapsedTime">Segundos de vuelo.</param>
+    /// <returns>Progreso listo para mostrar.</returns>
     public string GetProgressText(int score, float elapsedTime)
     {
         if (mode == FlightMode.Pursuit)

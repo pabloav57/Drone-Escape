@@ -26,6 +26,7 @@ internal sealed class StartCountdown
     }
 
     /// <summary>Muestra los segundos uno a uno, aunque el juego esté parado.</summary>
+    /// <param name="seconds">Segundos de cuenta atrás.</param>
     public IEnumerator Run(int seconds)
     {
         for (int i = seconds; text != null && i > 0; i--)

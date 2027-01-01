@@ -10,6 +10,7 @@ public class MovementSoundController : MonoBehaviour
     private float targetPitch = 1f;
     private readonly GamePauseAudio gamePause = new GamePauseAudio();
 
+    [Header("Clips")]
     [Tooltip("Motor al moverse a la izquierda.")]
     [SerializeField] private AudioClip aSound;
     [Tooltip("Motor al bajar.")]
@@ -18,15 +19,21 @@ public class MovementSoundController : MonoBehaviour
     [SerializeField] private AudioClip wSound;
     [Tooltip("Motor al moverse a la derecha.")]
     [SerializeField] private AudioClip dSound;
+    [Header("Volumen y tono")]
     [Tooltip("Volumen mínimo mientras suena, antes de aplicar el ajuste de motores.")]
+    [Range(0f, 1f)]
     [SerializeField] private float idleVolume = 0.05f;
     [Tooltip("Volumen a máxima velocidad, antes de aplicar el ajuste de motores.")]
+    [Range(0f, 1f)]
     [SerializeField] private float maxVolume = 0.65f;
     [Tooltip("Tono en reposo.")]
+    [Min(0.01f)]
     [SerializeField] private float idlePitch = 0.9f;
     [Tooltip("Tono a máxima velocidad; el turbo lo sube un poco más.")]
+    [Min(0.01f)]
     [SerializeField] private float maxPitch = 1.2f;
     [Tooltip("Rapidez con la que cambian volumen y tono.")]
+    [Min(0f)]
     [SerializeField] private float responseSpeed = 8f;
 
     /// <summary>Aplica el volumen de motores y prepara la fuente de audio.</summary>

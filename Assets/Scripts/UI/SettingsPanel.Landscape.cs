@@ -15,9 +15,12 @@ internal sealed partial class SettingsPanel
     private RectTransform skyControls, groundControls;
     private Text linked, lightning, skyHint, groundHint;
     private int section;
+    /// <summary>Elecciones de cielo y suelo.</summary>
     private SkySettings Sky => environment.Settings;
+    /// <summary>Cielo que se está editando.</summary>
     private SkySettings.Choice Current => section == 1 ? Sky.Game : Sky.Menu;
 
+    /// <summary>Ficha Paisaje: cielos y suelo.</summary>
     private void BuildLandscape(RectTransform root)
     {
         string[] labels = { "Cielo del menú", "Cielo de partida", "Suelo" };
@@ -82,12 +85,14 @@ internal sealed partial class SettingsPanel
         groundHint.fontStyle = FontStyle.Normal;
     }
 
+    /// <summary>Guarda y actualiza la ficha.</summary>
     private void SaveLandscape()
     {
         Sky.Save();
         ShowLandscape(section);
     }
 
+    /// <summary>Muestra una de las tres secciones del paisaje.</summary>
     private void ShowLandscape(int index)
     {
         section = index;
@@ -96,13 +101,13 @@ internal sealed partial class SettingsPanel
         groundControls.gameObject.SetActive(ground);
         for (int i = 0; i < sections.Length; i++) Mark(sections[i], index == i);
 
-        backdrop.color = index == 1 ? Color.clear : menu.menuBackdrop.color;
+        backdrop.color = index == 1 ? Color.clear : menu.MenuBackdrop.color;
         environment.ApplySky(Current);
         if (ground)
         {
             for (int i = 0; i < grounds.Length; i++) Mark(grounds[i], i == Sky.Ground);
             groundHint.text = Sky.Ground == 0
-                ? $"La pista cambia cada {environment.scorePerBiome} puntos."
+                ? $"La pista cambia cada {environment.ScorePerBiome} puntos."
                 : "La pista se mantiene al cambiar de etapa.";
             return;
         }
@@ -126,6 +131,7 @@ internal sealed partial class SettingsPanel
         ShowState(lightning, Sky.Lightning);
     }
 
+    /// <summary>Crea un contenedor vacío del tamaño de la ficha.</summary>
     private static RectTransform Group(RectTransform root, string name)
     {
         var child = new GameObject(name, typeof(RectTransform));

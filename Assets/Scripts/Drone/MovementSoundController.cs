@@ -1,5 +1,6 @@
 using UnityEngine;
 
+/// <summary>Sonido del motor: cambia de clip, volumen y tono según el movimiento.</summary>
 [RequireComponent(typeof(AudioSource))]
 public class MovementSoundController : MonoBehaviour
 {
@@ -9,16 +10,38 @@ public class MovementSoundController : MonoBehaviour
     private float targetPitch = 1f;
     private bool pausedWithGame;
 
-    public AudioClip aSound;
-    public AudioClip sSound;
-    public AudioClip wSound;
-    public AudioClip dSound;
-    public float idleVolume = 0.05f;
-    public float maxVolume = 0.65f;
-    public float idlePitch = 0.9f;
-    public float maxPitch = 1.2f;
-    public float responseSpeed = 8f;
+    [Tooltip("Motor al moverse a la izquierda.")]
+    [SerializeField] private AudioClip aSound;
+    [Tooltip("Motor al bajar.")]
+    [SerializeField] private AudioClip sSound;
+    [Tooltip("Motor al subir.")]
+    [SerializeField] private AudioClip wSound;
+    [Tooltip("Motor al moverse a la derecha.")]
+    [SerializeField] private AudioClip dSound;
+    [Tooltip("Volumen mínimo mientras suena, antes de aplicar el ajuste de motores.")]
+    [SerializeField] private float idleVolume = 0.05f;
+    [Tooltip("Volumen a máxima velocidad, antes de aplicar el ajuste de motores.")]
+    [SerializeField] private float maxVolume = 0.65f;
+    [Tooltip("Tono en reposo.")]
+    [SerializeField] private float idlePitch = 0.9f;
+    [Tooltip("Tono a máxima velocidad; el turbo lo sube un poco más.")]
+    [SerializeField] private float maxPitch = 1.2f;
+    [Tooltip("Rapidez con la que cambian volumen y tono.")]
+    [SerializeField] private float responseSpeed = 8f;
 
+    /// <summary>Clip al moverse a la izquierda.</summary>
+    public AudioClip LeftSound => aSound;
+
+    /// <summary>Clip al bajar.</summary>
+    public AudioClip DownSound => sSound;
+
+    /// <summary>Clip al subir.</summary>
+    public AudioClip UpSound => wSound;
+
+    /// <summary>Clip al moverse a la derecha.</summary>
+    public AudioClip RightSound => dSound;
+
+    /// <summary>Aplica el volumen de motores y prepara la fuente de audio.</summary>
     void Start()
     {
         idleVolume *= GameAudioSettings.Motors;
@@ -30,6 +53,7 @@ public class MovementSoundController : MonoBehaviour
         audioSource.pitch = idlePitch;
     }
 
+    /// <summary>Suaviza volumen y tono, y pausa el sonido con el juego parado.</summary>
     void Update()
     {
         if (audioSource == null)
@@ -65,6 +89,7 @@ public class MovementSoundController : MonoBehaviour
         }
     }
 
+    /// <summary>Reproduce en bucle el clip de una dirección.</summary>
     public void PlaySound(AudioClip clip)
     {
         if (clip == null || audioSource == null || Time.timeScale == 0f || maxVolume == 0f)
@@ -84,6 +109,7 @@ public class MovementSoundController : MonoBehaviour
         }
     }
 
+    /// <summary>Fija el volumen y el tono objetivo.</summary>
     public void SetMovementState(float intensity, bool boosting)
     {
         intensity = Mathf.Clamp01(intensity);
@@ -91,6 +117,7 @@ public class MovementSoundController : MonoBehaviour
         targetPitch = Mathf.Lerp(idlePitch, maxPitch + (boosting ? 0.08f : 0f), intensity);
     }
 
+    /// <summary>Baja el volumen hasta parar.</summary>
     public void StopMovementSounds()
     {
         targetVolume = 0f;

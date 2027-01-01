@@ -277,19 +277,19 @@ public class DroneController : MonoBehaviour
 
         if (horizontalInput < -0.1f)
         {
-            movementSoundController?.PlaySound(movementSoundController.aSound);
+            movementSoundController?.PlaySound(movementSoundController.LeftSound);
         }
         else if (horizontalInput > 0.1f)
         {
-            movementSoundController?.PlaySound(movementSoundController.dSound);
+            movementSoundController?.PlaySound(movementSoundController.RightSound);
         }
         else if (verticalInput > 0.1f)
         {
-            movementSoundController?.PlaySound(movementSoundController.wSound);
+            movementSoundController?.PlaySound(movementSoundController.UpSound);
         }
         else if (verticalInput < -0.1f)
         {
-            movementSoundController?.PlaySound(movementSoundController.sSound);
+            movementSoundController?.PlaySound(movementSoundController.DownSound);
         }
         else
         {

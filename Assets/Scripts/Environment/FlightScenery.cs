@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-// Geometría compartida por todos los obstáculos laterales de una partida.
+/// <summary>Geometría compartida por todos los obstáculos laterales de una partida.</summary>
 internal sealed class FlightScenery
 {
     private readonly Mesh building;
@@ -13,6 +13,7 @@ internal sealed class FlightScenery
     private readonly Material landscape;
     private readonly Texture2D palette;
 
+    /// <summary>Crea las mallas y el material a partir del prefab de edificio.</summary>
     public FlightScenery(GameObject prefab)
     {
         building = prefab.GetComponent<MeshFilter>().sharedMesh;
@@ -36,6 +37,7 @@ internal sealed class FlightScenery
         landscape.SetFloat("_Smoothness", 0f);
     }
 
+    /// <summary>Da a un obstáculo la forma y los colisionadores de la zona.</summary>
     public void Apply(GameObject item, FlightRegion region, float width, float height)
     {
         bool city = region == FlightRegion.City;
@@ -88,6 +90,7 @@ internal sealed class FlightScenery
         horizon.localPosition = new Vector3((left ? -1 : 1) * (43f / width + 2.5f), (ridgeHeight - 1f) / 2f, 0);
     }
 
+    /// <summary>Destruye las mallas, el material y la textura creados.</summary>
     public void Dispose()
     {
         Object.Destroy(landscape);
@@ -98,6 +101,7 @@ internal sealed class FlightScenery
         Object.Destroy(hill);
     }
 
+    /// <summary>Crea la malla de un pino o de un árbol redondeado.</summary>
     private static Mesh MakeTree(bool conifer)
     {
         var shape = new Shape();
@@ -117,6 +121,7 @@ internal sealed class FlightScenery
         return shape.Build(conifer ? "Pino" : "Árbol");
     }
 
+    /// <summary>Crea la malla de un pico.</summary>
     private static Mesh MakeMountain()
     {
         var shape = new Shape();
@@ -127,13 +132,14 @@ internal sealed class FlightScenery
         return shape.Build("Pico");
     }
 
-    // Anillos de ocho caras con normales planas. Cada triángulo toma un tono de la paleta.
+    /// <summary>Anillos de ocho caras con normales planas. Cada triángulo toma un tono de la paleta.</summary>
     private sealed class Shape
     {
         private readonly List<Vector3> vertices = new();
         private readonly List<Vector2> uv = new();
         private readonly List<int> indices = new();
 
+        /// <summary>Vértice de un anillo; en las rocas se deforma.</summary>
         private static Vector3 Point(int i, float y, float radius, bool rock)
         {
             float angle = (i % 8) * Mathf.PI / 4f;
@@ -147,6 +153,7 @@ internal sealed class FlightScenery
             return new Vector3(radius * Mathf.Cos(angle) + offset, y - 0.5f, radius * Mathf.Sin(angle));
         }
 
+        /// <summary>Añade una franja entre dos anillos.</summary>
         public void Band(float bottom, float r0, float top, float r1, int color, bool rock = false)
         {
             for (int i = 0; i < 8; i++)
@@ -160,6 +167,7 @@ internal sealed class FlightScenery
             }
         }
 
+        /// <summary>Añade un triángulo de un color de la paleta.</summary>
         private void Triangle(Vector3 a, Vector3 b, Vector3 c, int color)
         {
             vertices.Add(a);
@@ -172,6 +180,7 @@ internal sealed class FlightScenery
             }
         }
 
+        /// <summary>Genera la malla.</summary>
         public Mesh Build(string name)
         {
             var mesh = new Mesh { name = name };

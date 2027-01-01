@@ -1,42 +1,61 @@
 using System.Collections.Generic;
 using UnityEngine;
 
+/// <summary>Genera los obstáculos laterales (edificios, árboles o montañas) por delante del dron y los reutiliza.</summary>
 public class BuildingSpawner : MonoBehaviour
 {
-    public GameObject buildingPrefab;
-    public Transform drone;
+    [Tooltip("Cubo base de cada obstáculo lateral.")]
+    [SerializeField] private GameObject buildingPrefab;
+    [Tooltip("Dron del jugador.")]
+    [SerializeField] private Transform drone;
     [Tooltip("Distancia por delante del dron hasta la que se construye la ciudad. La niebla oculta lo que aparece tan lejos.")]
-    public float visibleDistance = 260f;
+    [SerializeField] private float visibleDistance = 260f;
     [Tooltip("Cuánto debe quedar por detrás del dron un edificio, y también su sombra, para retirarlo. La cámara va a unas 7 unidades.")]
-    public float removeBehindDistance = 10f;
+    [SerializeField] private float removeBehindDistance = 10f;
     [Tooltip("Distancia por delante del dron a la que empiezan los primeros edificios.")]
-    public float firstBuildingDistance = 20f;
+    [SerializeField] private float firstBuildingDistance = 20f;
     [Tooltip("Hueco medio entre dos edificios del mismo lado al empezar la partida.")]
-    public float startGap = 20f;
+    [SerializeField] private float startGap = 20f;
     [Tooltip("Hueco medio al alcanzar la dificultad máxima.")]
-    public float minGap = 8f;
-    public float buildingSpeed = 5f;
-    public float maxBuildingSpeed = 12f;
-    public float minHeight = 10f;
-    public float maxHeight = 30f;
-    public float minWidth = 5f;
-    public float maxWidth = 15f;
-    public float areaWidth = 50f;
-    public float centralSafeWidth = 24f;
-    public float safeLaneMargin = 8f;
-    public float difficultyRampDuration = 120f;
-    public int poolSize = 10;
-    public bool stylizeBuildings = true;
-    public Color[] buildingPalette =
+    [SerializeField] private float minGap = 8f;
+    [Tooltip("Velocidad a la que se acercan al empezar, antes de dificultad y modo.")]
+    [SerializeField] private float buildingSpeed = 5f;
+    [Tooltip("Velocidad al alcanzar la dificultad máxima.")]
+    [SerializeField] private float maxBuildingSpeed = 12f;
+    [Tooltip("Altura mínima de un edificio.")]
+    [SerializeField] private float minHeight = 10f;
+    [Tooltip("Altura máxima de un edificio.")]
+    [SerializeField] private float maxHeight = 30f;
+    [Tooltip("Ancho mínimo.")]
+    [SerializeField] private float minWidth = 5f;
+    [Tooltip("Ancho máximo.")]
+    [SerializeField] private float maxWidth = 15f;
+    [Tooltip("Anchura total de la franja donde salen edificios.")]
+    [SerializeField] private float areaWidth = 50f;
+    [Tooltip("Paso central libre de edificios.")]
+    [SerializeField] private float centralSafeWidth = 24f;
+    [Tooltip("Margen extra entre el paso central y cada edificio.")]
+    [SerializeField] private float safeLaneMargin = 8f;
+    [Tooltip("Segundos hasta la dificultad máxima.")]
+    [SerializeField] private float difficultyRampDuration = 120f;
+    [Tooltip("Edificios creados al empezar.")]
+    [SerializeField] private int poolSize = 10;
+    [Tooltip("Márcalo para pintar fachadas con ventanas.")]
+    [SerializeField] private bool stylizeBuildings = true;
+    [Tooltip("Colores de las fachadas.")]
+    [SerializeField] private Color[] buildingPalette =
     {
         new Color(0.28f, 0.36f, 0.44f, 1f),
         new Color(0.38f, 0.43f, 0.48f, 1f),
         new Color(0.30f, 0.39f, 0.48f, 1f),
         new Color(0.44f, 0.40f, 0.36f, 1f)
     };
-    public Color windowColor = new Color(0.82f, 0.92f, 1f, 1f);
-    public Color warmWindowColor = new Color(1f, 0.78f, 0.45f, 1f);
+    [Tooltip("Color de las ventanas encendidas frías.")]
+    [SerializeField] private Color windowColor = new Color(0.82f, 0.92f, 1f, 1f);
+    [Tooltip("Color de las ventanas encendidas cálidas.")]
+    [SerializeField] private Color warmWindowColor = new Color(1f, 0.78f, 0.45f, 1f);
 
+    /// <summary>Metros que han avanzado los obstáculos.</summary>
     public float TravelDistance { get; private set; }
 
     private GameController gameController;
@@ -55,6 +74,7 @@ public class BuildingSpawner : MonoBehaviour
     private Material[] buildingMaterials;
     private MaterialPropertyBlock facadeProperties;
 
+    /// <summary>Aplica dificultad y modo, prepara los edificios y llena la ciudad.</summary>
     void Start()
     {
         selectedGameMode = RunSettings.Mode;
@@ -74,6 +94,7 @@ public class BuildingSpawner : MonoBehaviour
         FillCity();
     }
 
+    /// <summary>Acelera con el tiempo, mueve los edificios y repone los que faltan.</summary>
     void Update()
     {
         if (drone == null || buildingPrefab == null || Time.timeScale == 0f)
@@ -90,6 +111,7 @@ public class BuildingSpawner : MonoBehaviour
         FillCity();
     }
 
+    /// <summary>Al cambiar de zona, transforma los obstáculos que aún están lejos.</summary>
     void LateUpdate()
     {
         if (gameController == null || drone == null || buildingPrefab == null || gameController.Region == region)
@@ -110,11 +132,13 @@ public class BuildingSpawner : MonoBehaviour
         }
     }
 
+    /// <summary>Libera la geometría del escenario.</summary>
     private void OnDestroy()
     {
         scenery?.Dispose();
     }
 
+    /// <summary>Ajusta huecos, velocidad y paso central según la dificultad.</summary>
     void SetDifficulty(int difficultyIndex)
     {
         switch (difficultyIndex)
@@ -139,6 +163,7 @@ public class BuildingSpawner : MonoBehaviour
         centralSafeWidth = Mathf.Max(24f, centralSafeWidth / difficultyMultiplier);
     }
 
+    /// <summary>Ajusta los mismos valores según el modo.</summary>
     void ApplyGameModeTuning()
     {
         switch (selectedGameMode)
@@ -164,6 +189,7 @@ public class BuildingSpawner : MonoBehaviour
         }
     }
 
+    /// <summary>Crea los edificios que se reutilizarán.</summary>
     void InitializeBuildingPool()
     {
         for (int i = 0; i < poolSize; i++)
@@ -174,7 +200,7 @@ public class BuildingSpawner : MonoBehaviour
         }
     }
 
-    // Añade edificios de uno en uno, detrás del último de cada lado, así que nunca se solapan.
+    /// <summary>Añade edificios de uno en uno, detrás del último de cada lado, así que nunca se solapan.</summary>
     void FillCity()
     {
         if (drone == null || buildingPrefab == null)
@@ -201,6 +227,7 @@ public class BuildingSpawner : MonoBehaviour
         }
     }
 
+    /// <summary>Saca un edificio de un lado a partir de un borde.</summary>
     void SpawnBuildingAfter(int side, float previousEdge)
     {
         GameObject building = buildingPool.Count > 0 ? buildingPool.Dequeue() : Instantiate(buildingPrefab);
@@ -213,6 +240,7 @@ public class BuildingSpawner : MonoBehaviour
         lastBuilding[side] = building.transform;
     }
 
+    /// <summary>Coloca un edificio con altura al azar y su colisionador.</summary>
     void SpawnSingleBuilding(GameObject building, float xPosition, float zPosition, float width)
     {
         float height = Random.Range(minHeight, maxHeight);
@@ -237,6 +265,7 @@ public class BuildingSpawner : MonoBehaviour
         }
     }
 
+    /// <summary>Aplica el aspecto de la zona actual.</summary>
     private void StyleObstacle(GameObject item, float height, float width)
     {
         scenery?.Apply(item, region, width, height);
@@ -246,6 +275,7 @@ public class BuildingSpawner : MonoBehaviour
         }
     }
 
+    /// <summary>Acerca los edificios y retira los que ya no se ven.</summary>
     void MoveBuildings()
     {
         float advance = currentBuildingSpeed * Time.deltaTime;
@@ -269,7 +299,7 @@ public class BuildingSpawner : MonoBehaviour
         }
     }
 
-    // Cuánto avanza la sombra hacia delante por cada unidad de altura, según la luz principal.
+    /// <summary>Cuánto avanza la sombra hacia delante por cada unidad de altura, según la luz principal.</summary>
     private float GetForwardShadowPerMeter()
     {
         Light sun = RenderSettings.sun;
@@ -282,12 +312,14 @@ public class BuildingSpawner : MonoBehaviour
         return direction.y < -0.1f ? Mathf.Max(0f, direction.z / -direction.y) : 1.5f;
     }
 
+    /// <summary>Desactiva un edificio y lo guarda.</summary>
     void ReturnBuildingToPool(GameObject building)
     {
         building.SetActive(false);
         buildingPool.Enqueue(building);
     }
 
+    /// <summary>Posición lateral al azar que respeta el paso central.</summary>
     float GetSpawnX(float buildingWidth, int side)
     {
         float halfWidth = areaWidth * 0.5f;
@@ -298,6 +330,7 @@ public class BuildingSpawner : MonoBehaviour
         return side == 0 ? -distanceFromCenter : distanceFromCenter;
     }
 
+    /// <summary>Crea los materiales de fachada.</summary>
     private void CreateBuildingMaterials()
     {
         if (!stylizeBuildings || buildingPalette == null || buildingPalette.Length == 0)
@@ -319,6 +352,7 @@ public class BuildingSpawner : MonoBehaviour
         }
     }
 
+    /// <summary>Asigna fachada y escala de textura a un edificio.</summary>
     private void ApplyBuildingStyle(GameObject building, float height, float width)
     {
         if (!stylizeBuildings)
@@ -351,6 +385,7 @@ public class BuildingSpawner : MonoBehaviour
         }
     }
 
+    /// <summary>Dibuja la textura de una fachada con ventanas.</summary>
     private Texture2D CreateFacadeTexture(Color baseColor, int seed)
     {
         const int size = 128;
@@ -386,6 +421,7 @@ public class BuildingSpawner : MonoBehaviour
         return texture;
     }
 
+    /// <summary>Busca un sombreador con luz disponible.</summary>
     private Shader FindLitShader()
     {
         Shader shader = Shader.Find("Universal Render Pipeline/Lit");

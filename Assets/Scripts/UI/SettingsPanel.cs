@@ -5,8 +5,10 @@ using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
+/// <summary>Ventana de ajustes creada por código, con fichas General, Pantalla, Sonido y Paisaje.</summary>
 internal sealed partial class SettingsPanel
 {
+    /// <summary>Ficha de los ajustes.</summary>
     private enum Page { General, Display, Audio, Landscape }
 
     private static readonly string[] Titles = { "General", "Pantalla", "Sonido", "Paisaje" };
@@ -27,31 +29,36 @@ internal sealed partial class SettingsPanel
     private Text control, mute, masterLabel;
     private Slider brightness, contrast, saturation, master;
 
+    /// <summary>Indica si la ventana está abierta.</summary>
     public bool IsOpen => panel != null && backdrop.gameObject.activeSelf;
 
+    /// <summary>Recibe el menú que la abre y el ambiente de la escena.</summary>
     public SettingsPanel(MainMenu menu, EnvironmentStyler environment)
     {
         this.menu = menu;
         this.environment = environment;
     }
 
+    /// <summary>Crea la ventana si hace falta y la muestra.</summary>
     public void Open()
     {
         if (panel == null) Build();
-        menu.startMenu.SetActive(false);
+        menu.StartMenu.SetActive(false);
         backdrop.gameObject.SetActive(true);
         ShowPage(Page.General);
     }
 
+    /// <summary>Guarda y vuelve al menú.</summary>
     private void Close()
     {
         PlayerPrefs.Save();
         environment.ApplySky(environment.Settings.Menu);
         backdrop.gameObject.SetActive(false);
-        menu.startMenu.SetActive(true);
-        menu.settingsButton.Select();
+        menu.StartMenu.SetActive(true);
+        menu.SettingsButton.Select();
     }
 
+    /// <summary>Navegación con teclado.</summary>
     public void HandleKeyboard()
     {
         Keyboard keys = Keyboard.current;
@@ -67,6 +74,7 @@ internal sealed partial class SettingsPanel
         }
     }
 
+    /// <summary>Pasa la selección al botón siguiente o anterior.</summary>
     private void MoveFocus(int step)
     {
         GameObject selected = EventSystem.current.currentSelectedGameObject;
@@ -84,11 +92,13 @@ internal sealed partial class SettingsPanel
         }
     }
 
+    /// <summary>Avanza o retrocede una ficha.</summary>
     private void StepPage(int step)
     {
         ShowPage((Page)(((int)page + step + pages.Length) % pages.Length));
     }
 
+    /// <summary>Muestra una ficha y la actualiza.</summary>
     private void ShowPage(Page next)
     {
         page = next;
@@ -100,7 +110,7 @@ internal sealed partial class SettingsPanel
         }
 
         EventSystem.current.SetSelectedGameObject(null);
-        backdrop.color = menu.menuBackdrop.color;
+        backdrop.color = menu.MenuBackdrop.color;
         if (page == Page.Landscape)
         {
             ShowLandscape(0);
@@ -108,13 +118,14 @@ internal sealed partial class SettingsPanel
         }
 
         environment.ApplySky(environment.Settings.Menu);
-        if (page == Page.General) control.text = menu.controlStatusText.text;
+        if (page == Page.General) control.text = menu.ControlStatusText.text;
         if (page == Page.Audio) RefreshAudio();
     }
 
+    /// <summary>Construye la ventana y sus fichas.</summary>
     private void Build()
     {
-        backdrop = Object.Instantiate(menu.menuBackdrop, menu.startMenu.transform.parent);
+        backdrop = Object.Instantiate(menu.MenuBackdrop, menu.StartMenu.transform.parent);
         backdrop.name = "Settings Overlay";
         Image card = Create<Image>(backdrop.transform, "Settings Panel", 0, 0, 900, 680);
         card.color = new Color32(10, 18, 30, 250);
@@ -144,6 +155,7 @@ internal sealed partial class SettingsPanel
         hint.fontStyle = FontStyle.Normal;
     }
 
+    /// <summary>Ficha General: modo de control.</summary>
     private void BuildGeneral(RectTransform root)
     {
         Label(root, "Modo de control", 0, 50, 450, 28);
@@ -155,12 +167,14 @@ internal sealed partial class SettingsPanel
         AddButton(root, "Modo de control siguiente", ">", 265, -32, 62, () => ChangeControl(1), 28);
     }
 
+    /// <summary>Cambia de control y actualiza el texto.</summary>
     private void ChangeControl(int step)
     {
         menu.CycleControl(step);
-        control.text = menu.controlStatusText.text;
+        control.text = menu.ControlStatusText.text;
     }
 
+    /// <summary>Ficha Pantalla: brillo, contraste y saturación.</summary>
     private void BuildDisplay(RectTransform root)
     {
         DisplaySettings display = environment.Display;
@@ -176,6 +190,7 @@ internal sealed partial class SettingsPanel
         });
     }
 
+    /// <summary>Ficha Sonido: volúmenes y silencio.</summary>
     private void BuildAudio(RectTransform root)
     {
         master = Range(root, "Volumen general", 135, 0, 100, Mathf.RoundToInt(GameAudioSettings.GetMasterVolume() * 100), value =>
@@ -195,6 +210,7 @@ internal sealed partial class SettingsPanel
         });
     }
 
+    /// <summary>Muestra el volumen y el silencio actuales.</summary>
     private void RefreshAudio()
     {
         int volume = Mathf.RoundToInt(GameAudioSettings.GetMasterVolume() * 100);
@@ -203,6 +219,7 @@ internal sealed partial class SettingsPanel
         ShowState(mute, GameAudioSettings.GetMuted());
     }
 
+    /// <summary>Crea una barra con su nombre, su valor y los botones - y +.</summary>
     private Slider Range(RectTransform root, string title, float y, int min, int max, int value, UnityAction<int> apply, UnityAction<Text> captureLabel = null)
     {
         RowLabel(root, title, y);
@@ -234,12 +251,14 @@ internal sealed partial class SettingsPanel
         return slider;
     }
 
+    /// <summary>Crea el nombre de una fila.</summary>
     private void RowLabel(RectTransform root, string title, float y)
     {
         var label = Label(root, title, -292, y, 216, 24);
         label.alignment = TextAnchor.MiddleLeft;
     }
 
+    /// <summary>Crea un botón con indicador Sí o No.</summary>
     private Text AddSwitch(RectTransform root, string name, string title, float x, float y, UnityAction action)
     {
         Button button = AddButton(root, name, title, x, y, 390, action, 23);
@@ -251,6 +270,7 @@ internal sealed partial class SettingsPanel
         return Label(state.rectTransform, "", 0, 0, 60, 22);
     }
 
+    /// <summary>Actualiza el indicador Sí o No.</summary>
     private static void ShowState(Text state, bool on)
     {
         state.text = on ? "Sí" : "No";
@@ -258,6 +278,7 @@ internal sealed partial class SettingsPanel
         state.transform.parent.GetComponent<Image>().color = on ? Accent : Ink;
     }
 
+    /// <summary>Resalta un botón como elegido.</summary>
     private static void Mark(Button button, bool active)
     {
         button.image.color = active ? Accent : Tile;
@@ -266,11 +287,12 @@ internal sealed partial class SettingsPanel
         label.text = active ? "•  " + button.name : button.name;
     }
 
+    /// <summary>Crea un botón con texto y lo añade a la navegación por teclado.</summary>
     private Button AddButton(RectTransform root, string name, string text, float x, float y, float width,
         UnityAction action, int fontSize = 24)
     {
         Image image = Create<Image>(root, name, x, y, width, 60);
-        image.sprite = menu.startButton.image.sprite;
+        image.sprite = menu.StartButton.image.sprite;
         image.type = Image.Type.Sliced;
         image.color = Tile;
         Button button = image.gameObject.AddComponent<Button>();
@@ -288,10 +310,11 @@ internal sealed partial class SettingsPanel
         return button;
     }
 
+    /// <summary>Crea un texto centrado.</summary>
     private Text Label(RectTransform parent, string title, float x, float y, float width, int size)
     {
         Text label = Create<Text>(parent, "Label", x, y, width, 60);
-        label.font = menu.controlStatusText.font;
+        label.font = menu.ControlStatusText.font;
         label.fontSize = size;
         label.fontStyle = FontStyle.Bold;
         label.alignment = TextAnchor.MiddleCenter;
@@ -300,6 +323,7 @@ internal sealed partial class SettingsPanel
         return label;
     }
 
+    /// <summary>Crea un objeto de interfaz con el componente gráfico indicado.</summary>
     private static T Create<T>(Transform parent, string name, float x, float y, float width, float height)
         where T : Graphic
     {

@@ -1,20 +1,30 @@
 using UnityEngine;
 
+/// <summary>Cielo, niebla, luz del sol y suelo de las escenas.</summary>
 public class EnvironmentStyler : MonoBehaviour
 {
-    public Color skyColor = new Color(0.45f, 0.58f, 0.72f, 1f);
-    public Color fogColor = new Color(0.56f, 0.62f, 0.64f, 1f);
-    public float fogDensity = 0.008f;
-    public Color sunlightColor = new Color(1f, 0.89f, 0.72f, 1f);
-    public float sunlightIntensity = 1.45f;
-    public float groundFollowStep = 180f;
-    public int scorePerBiome = 80;
+    [Tooltip("Color del cielo si no hay material de cielo.")]
+    [SerializeField] private Color skyColor = new Color(0.45f, 0.58f, 0.72f, 1f);
+    [Tooltip("Color de la niebla.")]
+    [SerializeField] private Color fogColor = new Color(0.56f, 0.62f, 0.64f, 1f);
+    [Tooltip("Densidad de la niebla. Más valor, se ve menos lejos.")]
+    [SerializeField] private float fogDensity = 0.008f;
+    [Tooltip("Color del sol.")]
+    [SerializeField] private Color sunlightColor = new Color(1f, 0.89f, 0.72f, 1f);
+    [Tooltip("Intensidad del sol.")]
+    [SerializeField] private float sunlightIntensity = 1.45f;
+    [Tooltip("Cada cuántas unidades el suelo avanza con el dron.")]
+    [SerializeField] private float groundFollowStep = 180f;
+    [Tooltip("Puntos para cambiar de pista cuando el suelo es «Por puntos».")]
+    [SerializeField] private int scorePerBiome = 80;
 
     private static readonly int SkyTime = Shader.PropertyToID("_SkyTime");
     private static readonly int Storm = Shader.PropertyToID("_Storm");
     private static readonly int CycleSeconds = Shader.PropertyToID("_CycleSeconds");
     private static readonly int Lightning = Shader.PropertyToID("_Lightning");
+    /// <summary>Ajustes de imagen.</summary>
     internal DisplaySettings Display { get; private set; }
+    /// <summary>Elecciones de cielo y suelo.</summary>
     internal SkySettings Settings { get; private set; }
 
     private Camera mainCamera;
@@ -51,12 +61,17 @@ public class EnvironmentStyler : MonoBehaviour
         new GroundBiome(new Color(0.16f, 0.22f, 0.31f, 1f), new Color(0.18f, 0.22f, 0.27f, 1f))
     };
 
+    /// <summary>Puntos que hacen falta para cambiar de pista.</summary>
+    public int ScorePerBiome => scorePerBiome;
+
+    /// <summary>Carga los ajustes guardados.</summary>
     void Awake()
     {
         Settings = new SkySettings();
         Display = new DisplaySettings();
     }
 
+    /// <summary>Aplica la atmósfera, la cámara, el suelo y el cielo.</summary>
     void Start()
     {
         ApplyAtmosphere();
@@ -66,6 +81,7 @@ public class EnvironmentStyler : MonoBehaviour
         ApplySky(gameController == null ? Settings.Menu : Settings.Game);
     }
 
+    /// <summary>Actualiza el suelo y el tiempo atmosférico.</summary>
     void LateUpdate()
     {
         UpdateGround();
@@ -75,6 +91,7 @@ public class EnvironmentStyler : MonoBehaviour
         }
     }
 
+    /// <summary>Configura la niebla y la luz ambiental.</summary>
     private void ApplyAtmosphere()
     {
         RenderSettings.fog = true;
@@ -88,6 +105,7 @@ public class EnvironmentStyler : MonoBehaviour
         RenderSettings.ambientIntensity = 0.85f;
     }
 
+    /// <summary>Prepara la cámara y la copia del material del cielo.</summary>
     private void StyleCamera()
     {
         mainCamera = Camera.main;
@@ -108,6 +126,7 @@ public class EnvironmentStyler : MonoBehaviour
         RenderSettings.skybox = flightSky;
     }
 
+    /// <summary>Aplica un tipo de cielo.</summary>
     internal void ApplySky(SkySettings.Choice choice)
     {
         if (mainCamera == null)
@@ -154,6 +173,7 @@ public class EnvironmentStyler : MonoBehaviour
         ApplyWeather(mode == SkyMode.Storm ? 1f : mode == SkyMode.Cloudy ? 0.5f : 0f);
     }
 
+    /// <summary>Configura el color y la dirección del sol.</summary>
     private void StyleSunlight()
     {
         sun = RenderSettings.sun != null ? RenderSettings.sun : FindAnyObjectByType<Light>();
@@ -171,6 +191,7 @@ public class EnvironmentStyler : MonoBehaviour
         sun.transform.rotation = Quaternion.LookRotation(direction);
     }
 
+    /// <summary>Avanza el ciclo del cielo dinámico.</summary>
     private void UpdateWeather(float deltaTime)
     {
         if (flightSky == null || (deltaTime == 0f && lastStorm >= 0f))
@@ -197,6 +218,7 @@ public class EnvironmentStyler : MonoBehaviour
         ApplyWeather(storm);
     }
 
+    /// <summary>Aplica la intensidad de la tormenta.</summary>
     private void ApplyWeather(float storm)
     {
         if (Mathf.Approximately(storm, lastStorm))
@@ -218,6 +240,7 @@ public class EnvironmentStyler : MonoBehaviour
         }
     }
 
+    /// <summary>Restaura el cielo original y destruye la copia.</summary>
     private void OnDestroy()
     {
         if (flightSky != null)
@@ -230,6 +253,7 @@ public class EnvironmentStyler : MonoBehaviour
         }
     }
 
+    /// <summary>Localiza el suelo y prepara sus propiedades.</summary>
     private void StyleGround()
     {
         GameObject ground = GameObject.Find("Terrain");
@@ -240,11 +264,12 @@ public class EnvironmentStyler : MonoBehaviour
 
         groundBasePosition = ground.transform.position;
         city = FindAnyObjectByType<BuildingSpawner>();
-        followTarget = gameController != null ? gameController.drone : null;
+        followTarget = gameController != null ? gameController.Drone : null;
         groundProperties = new MaterialPropertyBlock();
         PreviewGround();
     }
 
+    /// <summary>Muestra al momento el suelo elegido.</summary>
     internal void PreviewGround()
     {
         if (groundRenderer == null) return;
@@ -257,6 +282,7 @@ public class EnvironmentStyler : MonoBehaviour
         transition = 1f;
     }
 
+    /// <summary>Sigue al dron y mezcla las pistas y el paisaje.</summary>
     private void UpdateGround()
     {
         if (groundRenderer == null || gameController == null || !gameController.IsPlaying)
@@ -307,11 +333,13 @@ public class EnvironmentStyler : MonoBehaviour
         groundRenderer.SetPropertyBlock(groundProperties);
     }
 
+    /// <summary>Colores de cielo y niebla de una pista.</summary>
     private readonly struct GroundBiome
     {
         public readonly Color skyColor;
         public readonly Color fogColor;
 
+        /// <summary>Guarda los dos colores.</summary>
         public GroundBiome(Color skyColor, Color fogColor)
         {
             this.skyColor = skyColor;

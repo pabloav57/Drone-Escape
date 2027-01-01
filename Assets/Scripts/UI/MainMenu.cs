@@ -68,6 +68,21 @@ public class MainMenu : MonoBehaviour
     private CanvasGroup startMenuCanvasGroup;
     private MenuSkinSelector skinSelector;
 
+    /// <summary>Panel del menú.</summary>
+    public GameObject StartMenu => startMenu;
+
+    /// <summary>Texto del control elegido.</summary>
+    public Text ControlStatusText => controlStatusText;
+
+    /// <summary>Botón Empezar.</summary>
+    public Button StartButton => startButton;
+
+    /// <summary>Botón de ajustes.</summary>
+    public Button SettingsButton => settingsButton;
+
+    /// <summary>Fondo del menú.</summary>
+    public Image MenuBackdrop => menuBackdrop;
+
     /// <summary>Carga lo guardado, conecta los controles y hace aparecer el menú.</summary>
     void Start()
     {
@@ -129,6 +144,7 @@ public class MainMenu : MonoBehaviour
         StartCoroutine(IntroRoutine());
     }
 
+    /// <summary>Atiende el teclado de los ajustes o anima el menú.</summary>
     void Update()
     {
         if (settingsPanel != null && settingsPanel.IsOpen)
@@ -218,6 +234,7 @@ public class MainMenu : MonoBehaviour
         }
     }
 
+    /// <summary>Añade un texto a la lista de los que flotan.</summary>
     private void AddPreviewRect(List<RectTransform> rects, Text textComponent)
     {
         if (textComponent != null)
@@ -230,6 +247,7 @@ public class MainMenu : MonoBehaviour
         }
     }
 
+    /// <summary>Rellena el desplegable de modos.</summary>
     private void SetupModeDropdown()
     {
         if (modeDropdown == null)
@@ -245,6 +263,7 @@ public class MainMenu : MonoBehaviour
         modeDropdown.onValueChanged.AddListener(OnModeDropdownValueChanged);
     }
 
+    /// <summary>Prepara el panel para el fundido.</summary>
     private void SetupMenuCanvasGroup()
     {
         if (startMenu == null)
@@ -263,6 +282,7 @@ public class MainMenu : MonoBehaviour
         startMenuCanvasGroup.blocksRaycasts = false;
     }
 
+    /// <summary>Muestra el nombre del control elegido.</summary>
     private void UpdateControlStatusText()
     {
         if (controlStatusText == null)
@@ -278,6 +298,7 @@ public class MainMenu : MonoBehaviour
         };
     }
 
+    /// <summary>Modo elegido en el desplegable.</summary>
     private FlightMode SelectedMode => modeDropdown != null ? (FlightMode)modeDropdown.value : RunSettings.Mode;
 
     /// <summary>Muestra el récord del modo y dificultad elegidos.</summary>
@@ -297,6 +318,7 @@ public class MainMenu : MonoBehaviour
         }
     }
 
+    /// <summary>Muestra el modo elegido.</summary>
     private void UpdateModePreviewText()
     {
         if (modePreviewText != null)
@@ -305,11 +327,13 @@ public class MainMenu : MonoBehaviour
         }
     }
 
+    /// <summary>Reacciona al desplegable de modo.</summary>
     private void OnModeDropdownValueChanged(int value)
     {
         OnModeChanged();
     }
 
+    /// <summary>Guarda la dificultad y actualiza el récord.</summary>
     private void OnDifficultyChanged(int value)
     {
         RunSettings.SelectDifficulty(value);
@@ -345,6 +369,7 @@ public class MainMenu : MonoBehaviour
         }
     }
 
+    /// <summary>Funde a negro y carga una escena. Ahora no se usa.</summary>
     private IEnumerator LoadSceneWithFade(string sceneName)
     {
         isTransitioning = true;
@@ -374,6 +399,7 @@ public class MainMenu : MonoBehaviour
         SceneManager.LoadScene(sceneName);
     }
 
+    /// <summary>Cambia la opacidad de la capa de transición.</summary>
     private void SetOverlayAlpha(float alpha)
     {
         if (transitionOverlay == null)
@@ -387,6 +413,7 @@ public class MainMenu : MonoBehaviour
         transitionOverlay.color = color;
     }
 
+    /// <summary>Hace latir el botón Empezar.</summary>
     private void AnimateStartButton()
     {
         if (startButton == null || isTransitioning)
@@ -398,6 +425,7 @@ public class MainMenu : MonoBehaviour
         startButton.transform.localScale = startButtonBaseScale * pulse;
     }
 
+    /// <summary>Hace flotar los textos.</summary>
     private void AnimatePreviewTexts()
     {
         if (floatingPreviewRects == null)

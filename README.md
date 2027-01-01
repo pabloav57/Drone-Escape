@@ -75,6 +75,8 @@ Para ver el encuadre de la partida sin pulsar Play, abre `GameScene` y seleccion
 
 ## Personalización
 
+La [guía del proyecto](docs/GUIA_DEL_PROYECTO.md) indica dónde se cambia cada cosa y explica por qué el código está organizado así.
+
 ### Ajustes
 
 Pulsa la rueda de la esquina superior derecha del menú principal. Puedes pulsar una ficha, usar las flechas de la pantalla o cambiar de ficha con **←** y **→**. Usa **Tab**, **↑** o **↓** para recorrer los botones. **Volver** o **Esc** guarda los cambios y cierra el panel.

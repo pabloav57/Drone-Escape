@@ -1,7 +1,8 @@
 using UnityEngine;
 using UnityEngine.UI;
 
-internal sealed partial class SettingsPanel
+/// <summary>Ficha Paisaje de los ajustes: cielo del menú, cielo de partida y suelo.</summary>
+internal sealed class SettingsLandscapePage
 {
     private static readonly string[] ModeNames =
         { "Dinámico", "Aleatorio", "Color sólido", "Atardecer", "Nublado", "Tormenta" };
@@ -14,65 +15,75 @@ internal sealed partial class SettingsPanel
     private readonly Button[] sections = new Button[3];
     private RectTransform skyControls, groundControls;
     private Text linked, lightning, skyHint, groundHint;
+    private readonly SettingsWidgets widgets;
+    private readonly EnvironmentStyler environment;
+    private readonly MainMenu menu;
+    private readonly Image backdrop;
     private int section;
     /// <summary>Elecciones de cielo y suelo.</summary>
     private SkySettings Sky => environment.Settings;
     /// <summary>Cielo que se está editando.</summary>
     private SkySettings.Choice Current => section == 1 ? Sky.Game : Sky.Menu;
 
-    /// <summary>Ficha Paisaje: cielos y suelo.</summary>
-    private void BuildLandscape(RectTransform root)
+    /// <summary>Crea las tres secciones de la ficha.</summary>
+    /// <param name="backdrop">Fondo de la ventana, que se aclara para ver el cielo de partida.</param>
+    public SettingsLandscapePage(SettingsWidgets widgets, RectTransform root, EnvironmentStyler environment,
+        MainMenu menu, Image backdrop)
     {
+        this.widgets = widgets;
+        this.environment = environment;
+        this.menu = menu;
+        this.backdrop = backdrop;
         string[] labels = { "Cielo del menú", "Cielo de partida", "Suelo" };
         for (int i = 0; i < sections.Length; i++)
         {
             int index = i;
-            sections[i] = AddButton(root, labels[i], labels[i], (i - 1) * 270, 153, 258, () => ShowLandscape(index));
+            sections[i] = widgets.Button(root, labels[i], labels[i], (i - 1) * 270, 153, 258, () => Show(index));
         }
 
-        skyControls = Group(root, "Sky");
+        skyControls = SettingsWidgets.Group(root, "Sky");
         for (int i = 0; i < skyModes.Length; i++)
         {
             int index = i;
-            skyModes[i] = AddButton(skyControls, ModeNames[i], ModeNames[i], (i % 3 - 1) * 270, 69 - i / 3 * 70, 258, () =>
+            skyModes[i] = widgets.Button(skyControls, ModeNames[i], ModeNames[i], (i % 3 - 1) * 270, 69 - i / 3 * 70, 258, () =>
             {
                 Current.Mode = (SkyMode)index;
                 SaveLandscape();
             });
         }
 
-        skyHint = Label(skyControls, "", 0, -72, 790, 23);
+        skyHint = widgets.Label(skyControls, "", 0, -72, 790, 23);
         skyHint.fontStyle = FontStyle.Normal;
-        skyHint.color = Muted;
+        skyHint.color = SettingsWidgets.Muted;
 
         for (int i = 0; i < colors.Length; i++)
         {
             int index = i;
-            colors[i] = AddButton(skyControls, ColorNames[i], ColorNames[i], (i - 1) * 270, -72, 258, () =>
+            colors[i] = widgets.Button(skyControls, ColorNames[i], ColorNames[i], (i - 1) * 270, -72, 258, () =>
             {
                 Current.ColorIndex = index;
                 SaveLandscape();
             });
-            Create<Image>(colors[i].transform, "Swatch", -94, 0, 30, 30).color = SkySettings.Colors[i];
+            SettingsWidgets.Create<Image>(colors[i].transform, "Swatch", -94, 0, 30, 30).color = SkySettings.Colors[i];
         }
 
-        linked = AddSwitch(skyControls, "Compartir cielo", "Mismo cielo en ambos", -204, -152, () =>
+        linked = widgets.Switch(skyControls, "Compartir cielo", "Mismo cielo en ambos", -204, -152, () =>
         {
             Sky.SetLinked(!Sky.Linked, section == 1);
             SaveLandscape();
         });
-        lightning = AddSwitch(skyControls, "Destellos", "Destellos en dinámico", 204, -152, () =>
+        lightning = widgets.Switch(skyControls, "Destellos", "Destellos en dinámico", 204, -152, () =>
         {
             Sky.Lightning = !Sky.Lightning;
             SaveLandscape();
         });
 
-        groundControls = Group(root, "Ground");
+        groundControls = SettingsWidgets.Group(root, "Ground");
         for (int i = 0; i < grounds.Length; i++)
         {
             int index = i;
             float x = i < 3 ? (i - 1) * 270 : (i - 3.5f) * 270;
-            grounds[i] = AddButton(groundControls, GroundNames[i], GroundNames[i], x, i < 3 ? 57 : -20, 258, () =>
+            grounds[i] = widgets.Button(groundControls, GroundNames[i], GroundNames[i], x, i < 3 ? 57 : -20, 258, () =>
             {
                 Sky.Ground = index;
                 environment.PreviewGround();
@@ -80,8 +91,8 @@ internal sealed partial class SettingsPanel
             });
         }
 
-        groundHint = Label(groundControls, "", 0, -118, 790, 24);
-        groundHint.color = Muted;
+        groundHint = widgets.Label(groundControls, "", 0, -118, 790, 24);
+        groundHint.color = SettingsWidgets.Muted;
         groundHint.fontStyle = FontStyle.Normal;
     }
 
@@ -89,30 +100,30 @@ internal sealed partial class SettingsPanel
     private void SaveLandscape()
     {
         Sky.Save();
-        ShowLandscape(section);
+        Show(section);
     }
 
     /// <summary>Muestra una de las tres secciones del paisaje.</summary>
-    private void ShowLandscape(int index)
+    public void Show(int index)
     {
         section = index;
         bool ground = index == 2;
         skyControls.gameObject.SetActive(!ground);
         groundControls.gameObject.SetActive(ground);
-        for (int i = 0; i < sections.Length; i++) Mark(sections[i], index == i);
+        for (int i = 0; i < sections.Length; i++) SettingsWidgets.Mark(sections[i], index == i);
 
         backdrop.color = index == 1 ? Color.clear : menu.MenuBackdrop.color;
         environment.ApplySky(Current);
         if (ground)
         {
-            for (int i = 0; i < grounds.Length; i++) Mark(grounds[i], i == Sky.Ground);
+            for (int i = 0; i < grounds.Length; i++) SettingsWidgets.Mark(grounds[i], i == Sky.Ground);
             groundHint.text = Sky.Ground == 0
                 ? $"La pista cambia cada {environment.ScorePerBiome} puntos."
                 : "La pista se mantiene al cambiar de etapa.";
             return;
         }
 
-        for (int i = 0; i < skyModes.Length; i++) Mark(skyModes[i], i == (int)Current.Mode);
+        for (int i = 0; i < skyModes.Length; i++) SettingsWidgets.Mark(skyModes[i], i == (int)Current.Mode);
         bool solid = Current.Mode == SkyMode.Solid;
         skyHint.gameObject.SetActive(!solid);
         skyHint.text = Current.Mode switch
@@ -125,20 +136,9 @@ internal sealed partial class SettingsPanel
         for (int i = 0; i < colors.Length; i++)
         {
             colors[i].gameObject.SetActive(solid);
-            Mark(colors[i], i == Current.ColorIndex);
+            SettingsWidgets.Mark(colors[i], i == Current.ColorIndex);
         }
-        ShowState(linked, Sky.Linked);
-        ShowState(lightning, Sky.Lightning);
-    }
-
-    /// <summary>Crea un contenedor vacío del tamaño de la ficha.</summary>
-    private static RectTransform Group(RectTransform root, string name)
-    {
-        var child = new GameObject(name, typeof(RectTransform));
-        child.layer = root.gameObject.layer;
-        var rect = (RectTransform)child.transform;
-        rect.SetParent(root, false);
-        rect.sizeDelta = root.sizeDelta;
-        return rect;
+        SettingsWidgets.ShowState(linked, Sky.Linked);
+        SettingsWidgets.ShowState(lightning, Sky.Lightning);
     }
 }

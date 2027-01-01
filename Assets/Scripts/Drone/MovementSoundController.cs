@@ -21,6 +21,8 @@ public class MovementSoundController : MonoBehaviour
 
     void Start()
     {
+        idleVolume *= GameAudioSettings.Motors;
+        maxVolume *= GameAudioSettings.Motors;
         audioSource = GetComponent<AudioSource>();
         audioSource.loop = true;
         audioSource.playOnAwake = false;
@@ -56,7 +58,7 @@ public class MovementSoundController : MonoBehaviour
         audioSource.volume = Mathf.Lerp(audioSource.volume, targetVolume, responseSpeed * Time.deltaTime);
         audioSource.pitch = Mathf.Lerp(audioSource.pitch, targetPitch, responseSpeed * Time.deltaTime);
 
-        if (audioSource.isPlaying && audioSource.volume < 0.02f)
+        if (audioSource.isPlaying && audioSource.volume < 0.02f && Mathf.Approximately(targetVolume, 0f))
         {
             audioSource.Stop();
             currentClip = null;
@@ -65,7 +67,7 @@ public class MovementSoundController : MonoBehaviour
 
     public void PlaySound(AudioClip clip)
     {
-        if (clip == null || audioSource == null || Time.timeScale == 0f)
+        if (clip == null || audioSource == null || Time.timeScale == 0f || maxVolume == 0f)
         {
             return;
         }

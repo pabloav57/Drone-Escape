@@ -5,43 +5,74 @@ public class EnvironmentStyler : MonoBehaviour
     public Color skyColor = new Color(0.45f, 0.58f, 0.72f, 1f);
     public Color fogColor = new Color(0.56f, 0.62f, 0.64f, 1f);
     public float fogDensity = 0.008f;
-    public Color groundBaseColor = new Color(0.33f, 0.42f, 0.35f, 1f);
-    public Color groundStripeColor = new Color(0.42f, 0.48f, 0.39f, 1f);
     public Color sunlightColor = new Color(1f, 0.89f, 0.72f, 1f);
     public float sunlightIntensity = 1.45f;
-    public float groundScale = 90f;
     public float groundFollowStep = 180f;
     public int scorePerBiome = 80;
 
-    private Material groundMaterial;
-    private Transform groundTransform;
+    private static readonly int SkyTime = Shader.PropertyToID("_SkyTime");
+    private static readonly int Storm = Shader.PropertyToID("_Storm");
+    private static readonly int CycleSeconds = Shader.PropertyToID("_CycleSeconds");
+    private static readonly int Lightning = Shader.PropertyToID("_Lightning");
+    internal DisplaySettings Display { get; private set; }
+    internal SkySettings Settings { get; private set; }
+
+    private Camera mainCamera;
+    private SkyMode mode;
+    private SkyMode? randomSky;
+    private Material originalSky;
+    private Material flightSky;
+    private Light sun;
+    private float skyTime;
+    private float lastStorm = -1f;
+
+    private static readonly int BiomeWeights = Shader.PropertyToID("_Biomes");
+    private static readonly int Landscape = Shader.PropertyToID("_Landscape");
+    private Vector2 landscape;
+    private static readonly int MarkerIntensity = Shader.PropertyToID("_MarkerIntensity");
+    private static readonly int GroundTravel = Shader.PropertyToID("_Travel");
+    private Renderer groundRenderer;
+    private MaterialPropertyBlock groundProperties;
+    private BuildingSpawner city;
+    private Vector4 weights;
+    private Vector4 previousWeights;
+    private float transition;
     private Transform followTarget;
     private Vector3 groundBasePosition;
     private GameController gameController;
-    private int currentBiomeIndex = -1;
+    private int currentBiomeIndex;
 
+    // El orden coincide con los canales de _Biomes en FlightGround (verde, carretera, desierto, nocturno).
     private readonly GroundBiome[] biomes =
     {
-        new GroundBiome("Verde", new Color(0.33f, 0.42f, 0.35f, 1f), new Color(0.42f, 0.48f, 0.39f, 1f), new Color(0.45f, 0.58f, 0.72f, 1f), new Color(0.56f, 0.62f, 0.64f, 1f), false),
-        new GroundBiome("Carretera", new Color(0.11f, 0.13f, 0.14f, 1f), new Color(0.62f, 0.58f, 0.42f, 1f), new Color(0.35f, 0.45f, 0.55f, 1f), new Color(0.38f, 0.43f, 0.45f, 1f), true),
-        new GroundBiome("Desierto", new Color(0.56f, 0.46f, 0.30f, 1f), new Color(0.72f, 0.62f, 0.42f, 1f), new Color(0.58f, 0.56f, 0.48f, 1f), new Color(0.64f, 0.58f, 0.46f, 1f), false),
-        new GroundBiome("Nocturno", new Color(0.08f, 0.13f, 0.17f, 1f), new Color(0.16f, 0.21f, 0.24f, 1f), new Color(0.16f, 0.22f, 0.31f, 1f), new Color(0.18f, 0.22f, 0.27f, 1f), true)
+        new GroundBiome(new Color(0.45f, 0.58f, 0.72f, 1f), new Color(0.56f, 0.62f, 0.64f, 1f)),
+        new GroundBiome(new Color(0.35f, 0.45f, 0.55f, 1f), new Color(0.38f, 0.43f, 0.45f, 1f)),
+        new GroundBiome(new Color(0.58f, 0.56f, 0.48f, 1f), new Color(0.64f, 0.58f, 0.46f, 1f)),
+        new GroundBiome(new Color(0.16f, 0.22f, 0.31f, 1f), new Color(0.18f, 0.22f, 0.27f, 1f))
     };
+
+    void Awake()
+    {
+        Settings = new SkySettings();
+        Display = new DisplaySettings();
+    }
 
     void Start()
     {
         ApplyAtmosphere();
         StyleCamera();
-        StyleSunlight();
-        StyleGround();
         gameController = FindAnyObjectByType<GameController>();
-        ApplyBiome(0);
+        StyleGround();
+        ApplySky(gameController == null ? Settings.Menu : Settings.Game);
     }
 
     void LateUpdate()
     {
-        KeepGroundUnderPlayer();
-        UpdateBiomeProgress();
+        UpdateGround();
+        if (mode == SkyMode.Dynamic && (gameController == null || gameController.IsPlaying))
+        {
+            UpdateWeather(Time.deltaTime);
+        }
     }
 
     private void ApplyAtmosphere()
@@ -59,19 +90,73 @@ public class EnvironmentStyler : MonoBehaviour
 
     private void StyleCamera()
     {
-        Camera mainCamera = Camera.main;
+        mainCamera = Camera.main;
         if (mainCamera == null)
         {
             return;
         }
 
-        mainCamera.clearFlags = CameraClearFlags.SolidColor;
         mainCamera.backgroundColor = skyColor;
+        originalSky = RenderSettings.skybox;
+        if (originalSky == null || !originalSky.HasProperty(SkyTime))
+        {
+            return;
+        }
+
+        // Cada escena anima su propia copia, sin modificar el material del proyecto.
+        flightSky = new Material(originalSky);
+        RenderSettings.skybox = flightSky;
+    }
+
+    internal void ApplySky(SkySettings.Choice choice)
+    {
+        if (mainCamera == null)
+        {
+            return;
+        }
+
+        mode = choice.Mode;
+        if (mode == SkyMode.Random)
+        {
+            // Un único sorteo por escena, independiente de la generación de obstáculos.
+            randomSky ??= (SkyMode)new System.Random().Next((int)SkyMode.Sunset, (int)SkyMode.Storm + 1);
+            mode = randomSky.Value;
+        }
+
+        if (groundRenderer != null)
+        {
+            // Menos contraste en las balizas al elegir un fondo liso o desactivar destellos.
+            groundProperties.SetFloat(MarkerIntensity, mode == SkyMode.Solid || !Settings.Lightning ? 0.22f : 1f);
+            groundRenderer.SetPropertyBlock(groundProperties);
+        }
+
+        StyleSunlight();
+        if (mode == SkyMode.Solid || flightSky == null)
+        {
+            mainCamera.clearFlags = CameraClearFlags.SolidColor;
+            mainCamera.backgroundColor = mode == SkyMode.Solid ? SkySettings.Colors[choice.ColorIndex] : skyColor;
+            ApplyAtmosphere();
+            RenderSettings.fogColor = mainCamera.backgroundColor;
+            return;
+        }
+
+        mainCamera.clearFlags = CameraClearFlags.Skybox;
+        lastStorm = -1f;
+        bool animate = mode == SkyMode.Dynamic;
+        flightSky.SetFloat(Lightning, animate && Settings.Lightning ? originalSky.GetFloat(Lightning) : 0f);
+        if (animate)
+        {
+            UpdateWeather(0f);
+            return;
+        }
+
+        flightSky.SetFloat(SkyTime, 0f);
+        ApplyWeather(mode == SkyMode.Storm ? 1f : mode == SkyMode.Cloudy ? 0.5f : 0f);
     }
 
     private void StyleSunlight()
     {
-        Light sun = FindAnyObjectByType<Light>();
+        sun = RenderSettings.sun != null ? RenderSettings.sun : FindAnyObjectByType<Light>();
         if (sun == null)
         {
             return;
@@ -79,175 +164,158 @@ public class EnvironmentStyler : MonoBehaviour
 
         sun.color = sunlightColor;
         sun.intensity = sunlightIntensity;
-        sun.transform.rotation = Quaternion.Euler(34f, -35f, 0f);
+        // En el fondo liso, la luz lateral evita el reflejo frontal bajo el dron.
+        Vector3 direction = mode == SkyMode.Solid
+            ? new Vector3(0.65f, -1f, 0.35f)
+            : new Vector3(0.125f, -0.3f, -1f);
+        sun.transform.rotation = Quaternion.LookRotation(direction);
+    }
+
+    private void UpdateWeather(float deltaTime)
+    {
+        if (flightSky == null || (deltaTime == 0f && lastStorm >= 0f))
+        {
+            return;
+        }
+
+        skyTime += deltaTime;
+        flightSky.SetFloat(SkyTime, skyTime);
+        float duration = flightSky.GetFloat(CycleSeconds);
+        float storm;
+        if (duration > 0f)
+        {
+            // Breve calma al inicio y en mitad del ciclo. El viento no se reinicia al despejar.
+            float phase = Mathf.Repeat(skyTime / duration, 1f);
+            float progress = Mathf.InverseLerp(0.125f, 0.425f, Mathf.Min(phase, 1f - phase));
+            storm = Mathf.SmoothStep(0f, 1f, progress);
+        }
+        else
+        {
+            storm = originalSky.GetFloat(Storm);
+        }
+
+        ApplyWeather(storm);
+    }
+
+    private void ApplyWeather(float storm)
+    {
+        if (Mathf.Approximately(storm, lastStorm))
+        {
+            return;
+        }
+
+        flightSky.SetFloat(Storm, storm);
+        lastStorm = storm;
+        GroundBiome biome = biomes[currentBiomeIndex];
+        Color horizon = Color.Lerp(new Color(0.96f, 0.644f, 0.5f), new Color(0.37f, 0.48f, 0.61f), storm);
+        RenderSettings.fogColor = Color.Lerp(horizon, biome.fogColor, 0.12f);
+        RenderSettings.ambientSkyColor = Color.Lerp(new Color(0.75f, 0.65f, 0.77f), new Color(0.43f, 0.55f, 0.72f), storm);
+        RenderSettings.ambientEquatorColor = Color.Lerp(RenderSettings.fogColor, biome.skyColor, 0.45f);
+        if (sun != null)
+        {
+            sun.color = Color.Lerp(sunlightColor, new Color(0.65f, 0.78f, 1f), storm);
+            sun.intensity = sunlightIntensity * Mathf.Lerp(1f, 0.52f, storm);
+        }
+    }
+
+    private void OnDestroy()
+    {
+        if (flightSky != null)
+        {
+            if (RenderSettings.skybox == flightSky)
+            {
+                RenderSettings.skybox = originalSky;
+            }
+            Destroy(flightSky);
+        }
     }
 
     private void StyleGround()
     {
-        GameObject terrainObject = GameObject.Find("Terrain");
-        if (terrainObject == null)
+        GameObject ground = GameObject.Find("Terrain");
+        if (ground == null || !ground.TryGetComponent(out groundRenderer))
         {
             return;
         }
 
-        Renderer terrainRenderer = terrainObject.GetComponent<Renderer>();
-        if (terrainRenderer == null)
-        {
-            return;
-        }
-
-        groundTransform = terrainObject.transform;
-        groundBasePosition = groundTransform.position;
-        groundTransform.localScale = new Vector3(groundScale, 1f, groundScale);
-        ResolveFollowTarget();
-
-        groundMaterial = new Material(FindLitShader());
-        groundMaterial.name = "Runtime_Ground_Runway";
-        groundMaterial.color = groundBaseColor;
-        groundMaterial.mainTexture = CreateGroundTexture(groundBaseColor, groundStripeColor, false);
-        groundMaterial.mainTextureScale = new Vector2(groundScale * 0.55f, groundScale * 0.55f);
-        terrainRenderer.material = groundMaterial;
+        groundBasePosition = ground.transform.position;
+        city = FindAnyObjectByType<BuildingSpawner>();
+        followTarget = gameController != null ? gameController.drone : null;
+        groundProperties = new MaterialPropertyBlock();
+        PreviewGround();
     }
 
-    private void UpdateBiomeProgress()
+    internal void PreviewGround()
     {
-        if (gameController == null)
+        if (groundRenderer == null) return;
+
+        currentBiomeIndex = Mathf.Max(0, Settings.Ground - 1);
+        weights = Vector4.zero;
+        weights[currentBiomeIndex] = 1f;
+        groundProperties.SetVector(BiomeWeights, weights);
+        groundRenderer.SetPropertyBlock(groundProperties);
+        transition = 1f;
+    }
+
+    private void UpdateGround()
+    {
+        if (groundRenderer == null || gameController == null || !gameController.IsPlaying)
         {
-            gameController = FindAnyObjectByType<GameController>();
-            if (gameController == null)
+            return;
+        }
+
+        if (followTarget != null)
+        {
+            float step = Mathf.Max(1f, groundFollowStep);
+            float z = Mathf.Round(followTarget.position.z / step) * step;
+            Vector3 center = groundBasePosition + Vector3.forward * z;
+            if (groundRenderer.transform.position != center)
             {
-                return;
+                groundRenderer.transform.position = center;
             }
         }
 
-        int biomeIndex = Mathf.Abs(gameController.CurrentScore / Mathf.Max(1, scorePerBiome)) % biomes.Length;
-        if (biomeIndex != currentBiomeIndex)
+        int biome = Settings.Ground == 0
+            ? Mathf.Abs(gameController.CurrentScore / Mathf.Max(1, scorePerBiome)) % biomes.Length
+            : Settings.Ground - 1;
+        if (biome != currentBiomeIndex)
         {
-            ApplyBiome(biomeIndex);
+            previousWeights = weights;
+            currentBiomeIndex = biome;
+            transition = 0f;
+            lastStorm = -1f;
         }
+
+        if (transition < 1f)
+        {
+            transition = Mathf.Min(1f, transition + Time.deltaTime / 2f);
+            Vector4 target = Vector4.zero;
+            target[currentBiomeIndex] = 1f;
+            weights = Vector4.Lerp(previousWeights, target, Mathf.SmoothStep(0f, 1f, transition));
+        }
+
+        groundProperties.SetVector(BiomeWeights, weights);
+        Vector2 outskirts = gameController.Region switch
+        {
+            FlightRegion.Countryside => Vector2.right,
+            FlightRegion.Mountains => Vector2.up,
+            _ => Vector2.zero
+        };
+        landscape = Vector2.MoveTowards(landscape, outskirts, Time.deltaTime * 0.65f);
+        groundProperties.SetVector(Landscape, landscape);
+        groundProperties.SetFloat(GroundTravel, city != null ? city.TravelDistance : 0f);
+        groundRenderer.SetPropertyBlock(groundProperties);
     }
 
-    private void ApplyBiome(int biomeIndex)
+    private readonly struct GroundBiome
     {
-        if (biomes == null || biomes.Length == 0)
-        {
-            return;
-        }
-
-        GroundBiome biome = biomes[Mathf.Clamp(biomeIndex, 0, biomes.Length - 1)];
-        currentBiomeIndex = biomeIndex;
-        groundBaseColor = biome.baseColor;
-        groundStripeColor = biome.detailColor;
-
-        Camera mainCamera = Camera.main;
-        if (mainCamera != null)
-        {
-            mainCamera.backgroundColor = biome.skyColor;
-        }
-
-        RenderSettings.fogColor = biome.fogColor;
-        RenderSettings.ambientSkyColor = Color.Lerp(biome.skyColor, Color.white, 0.15f);
-        RenderSettings.ambientEquatorColor = Color.Lerp(biome.fogColor, Color.black, 0.2f);
-
-        if (groundMaterial != null)
-        {
-            groundMaterial.color = biome.baseColor;
-            groundMaterial.mainTexture = CreateGroundTexture(biome.baseColor, biome.detailColor, biome.roadLines);
-        }
-    }
-
-    private void KeepGroundUnderPlayer()
-    {
-        if (groundTransform == null)
-        {
-            return;
-        }
-
-        if (followTarget == null)
-        {
-            ResolveFollowTarget();
-            if (followTarget == null)
-            {
-                return;
-            }
-        }
-
-        float snappedX = Mathf.Round(followTarget.position.x / groundFollowStep) * groundFollowStep;
-        float snappedZ = Mathf.Round(followTarget.position.z / groundFollowStep) * groundFollowStep;
-        groundTransform.position = new Vector3(snappedX, groundBasePosition.y, snappedZ);
-    }
-
-    private void ResolveFollowTarget()
-    {
-        GameObject drone = GameObject.FindGameObjectWithTag("Drone");
-        if (drone == null)
-        {
-            drone = GameObject.Find("Drone Primary");
-        }
-
-        followTarget = drone != null ? drone.transform : null;
-    }
-
-    private Texture2D CreateGroundTexture(Color baseColor, Color detailColor, bool roadLines)
-    {
-        const int size = 128;
-        Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, true);
-        texture.wrapMode = TextureWrapMode.Repeat;
-        texture.filterMode = FilterMode.Bilinear;
-
-        for (int y = 0; y < size; y++)
-        {
-            for (int x = 0; x < size; x++)
-            {
-                float noise = Mathf.PerlinNoise(x * 0.08f, y * 0.08f) * 0.2f;
-                float centerDistance = Mathf.Abs(x - (size * 0.5f));
-                bool centerLine = roadLines && centerDistance < 1.4f && y % 18 < 10;
-                bool sideLine = roadLines && centerDistance > 26f && centerDistance < 28f;
-                bool softBand = !roadLines && centerDistance < 8f;
-                Color color = Color.Lerp(baseColor, detailColor, noise + (softBand ? 0.08f : 0f));
-
-                if (centerLine || sideLine)
-                {
-                    color = detailColor;
-                }
-
-                texture.SetPixel(x, y, color);
-            }
-        }
-
-        texture.Apply();
-        return texture;
-    }
-
-    private Shader FindLitShader()
-    {
-        Shader shader = Shader.Find("Universal Render Pipeline/Lit");
-        if (shader != null)
-        {
-            return shader;
-        }
-
-        shader = Shader.Find("Standard");
-        return shader != null ? shader : Shader.Find("Sprites/Default");
-    }
-
-    private struct GroundBiome
-    {
-        public readonly string name;
-        public readonly Color baseColor;
-        public readonly Color detailColor;
         public readonly Color skyColor;
         public readonly Color fogColor;
-        public readonly bool roadLines;
 
-        public GroundBiome(string name, Color baseColor, Color detailColor, Color skyColor, Color fogColor, bool roadLines)
+        public GroundBiome(Color skyColor, Color fogColor)
         {
-            this.name = name;
-            this.baseColor = baseColor;
-            this.detailColor = detailColor;
             this.skyColor = skyColor;
             this.fogColor = fogColor;
-            this.roadLines = roadLines;
         }
     }
 }

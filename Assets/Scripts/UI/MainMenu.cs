@@ -26,9 +26,6 @@ public class MainMenu : MonoBehaviour
     public Text bestScoreText;
     public Text skinPreviewText;
     public Text modePreviewText;
-    public Text volumeStatusText;
-    public Slider volumeSlider;
-    public Toggle muteToggle;
     public Image transitionOverlay;
     public float transitionDuration = 0.35f;
     public float menuIntroDuration = 0.55f;
@@ -38,6 +35,10 @@ public class MainMenu : MonoBehaviour
     public float previewFloatSpeed = 1.8f;
     public Button startButton;
     public Button controlButton;
+    public Button settingsButton;
+    public Image menuBackdrop;
+
+    private SettingsPanel settingsPanel;
 
     private FlightControl selectedControl;
     private bool isTransitioning;
@@ -48,7 +49,16 @@ public class MainMenu : MonoBehaviour
 
     void Start()
     {
-        EnsureEnvironmentStyler();
+        EnvironmentStyler environment = FindAnyObjectByType<EnvironmentStyler>();
+        if (environment == null)
+        {
+            environment = gameObject.AddComponent<EnvironmentStyler>();
+        }
+        if (settingsButton != null)
+        {
+            settingsPanel = new SettingsPanel(this, environment);
+            settingsButton.onClick.AddListener(settingsPanel.Open);
+        }
 
         if (difficultyDropdown != null)
         {
@@ -58,7 +68,7 @@ public class MainMenu : MonoBehaviour
 
         SetupSkinDropdown();
         SetupModeDropdown();
-        SetupAudioControls();
+        GameAudioSettings.Apply();
 
         selectedControl = RunSettings.Control;
         UpdateControlStatusText();
@@ -66,7 +76,6 @@ public class MainMenu : MonoBehaviour
         UpdateSkinPreviewText();
         ApplySelectedSkinPreview();
         UpdateModePreviewText();
-        UpdateVolumeStatusText();
 
         SetupMenuCanvasGroup();
         CanvasScaler scaler = startMenu != null ? startMenu.GetComponentInParent<CanvasScaler>() : null;
@@ -97,6 +106,12 @@ public class MainMenu : MonoBehaviour
 
     void Update()
     {
+        if (settingsPanel != null && settingsPanel.IsOpen)
+        {
+            settingsPanel.HandleKeyboard();
+            return;
+        }
+
         AnimateStartButton();
         AnimatePreviewTexts();
     }
@@ -126,11 +141,13 @@ public class MainMenu : MonoBehaviour
         SceneManager.LoadScene("GameScene");
     }
 
-    public void ToggleControlMode()
+    public void ToggleControlMode() => CycleControl(1);
+
+    internal void CycleControl(int direction)
     {
         do
         {
-            selectedControl = (FlightControl)(((int)selectedControl + 1) % 3);
+            selectedControl = (FlightControl)(((int)selectedControl + direction + 3) % 3);
         }
         while ((selectedControl == FlightControl.Touch && !RunSettings.TouchAvailable) ||
                (selectedControl == FlightControl.Gyroscope && !RunSettings.GyroscopeAvailable));
@@ -164,28 +181,6 @@ public class MainMenu : MonoBehaviour
         PlayerPrefs.Save();
         UpdateModePreviewText();
         UpdateBestScoreText();
-    }
-
-    public void OnVolumeChanged()
-    {
-        if (volumeSlider == null)
-        {
-            return;
-        }
-
-        GameAudioSettings.SetMasterVolume(volumeSlider.value);
-        UpdateVolumeStatusText();
-    }
-
-    public void OnMuteChanged()
-    {
-        if (muteToggle == null)
-        {
-            return;
-        }
-
-        GameAudioSettings.SetMuted(muteToggle.isOn);
-        UpdateVolumeStatusText();
     }
 
     private void CacheFloatingPreviewTexts()
@@ -252,27 +247,6 @@ public class MainMenu : MonoBehaviour
         modeDropdown.onValueChanged.AddListener(OnModeDropdownValueChanged);
     }
 
-    private void SetupAudioControls()
-    {
-        GameAudioSettings.Apply();
-
-        if (volumeSlider != null)
-        {
-            volumeSlider.onValueChanged.RemoveListener(OnVolumeSliderValueChanged);
-            volumeSlider.minValue = 0f;
-            volumeSlider.maxValue = 1f;
-            volumeSlider.value = GameAudioSettings.GetMasterVolume();
-            volumeSlider.onValueChanged.AddListener(OnVolumeSliderValueChanged);
-        }
-
-        if (muteToggle != null)
-        {
-            muteToggle.onValueChanged.RemoveListener(OnMuteToggleValueChanged);
-            muteToggle.isOn = GameAudioSettings.GetMuted();
-            muteToggle.onValueChanged.AddListener(OnMuteToggleValueChanged);
-        }
-    }
-
     private void SetupMenuCanvasGroup()
     {
         if (startMenu == null)
@@ -289,16 +263,6 @@ public class MainMenu : MonoBehaviour
         startMenuCanvasGroup.alpha = 0f;
         startMenuCanvasGroup.interactable = false;
         startMenuCanvasGroup.blocksRaycasts = false;
-    }
-
-    private void EnsureEnvironmentStyler()
-    {
-        if (FindAnyObjectByType<EnvironmentStyler>() != null)
-        {
-            return;
-        }
-
-        gameObject.AddComponent<EnvironmentStyler>();
     }
 
     private void UpdateControlStatusText()
@@ -373,17 +337,6 @@ public class MainMenu : MonoBehaviour
         }
     }
 
-    private void UpdateVolumeStatusText()
-    {
-        if (volumeStatusText == null)
-        {
-            return;
-        }
-
-        volumeStatusText.text = GameAudioSettings.GetStatusText();
-        GameAudioSettings.ShowMutedState(volumeSlider, volumeStatusText);
-    }
-
     private void OnSkinDropdownValueChanged(int value)
     {
         OnSkinChanged();
@@ -396,23 +349,8 @@ public class MainMenu : MonoBehaviour
 
     private void OnDifficultyChanged(int value)
     {
+        RunSettings.SelectDifficulty(value);
         UpdateBestScoreText();
-    }
-
-    private void OnVolumeSliderValueChanged(float value)
-    {
-        // Mover la barra quita el silencio.
-        if (muteToggle != null)
-        {
-            muteToggle.isOn = false;
-        }
-
-        OnVolumeChanged();
-    }
-
-    private void OnMuteToggleValueChanged(bool value)
-    {
-        OnMuteChanged();
     }
 
     private IEnumerator IntroRoutine()

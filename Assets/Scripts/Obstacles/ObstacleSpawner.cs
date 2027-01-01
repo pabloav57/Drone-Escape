@@ -12,22 +12,22 @@ public class ObstacleSpawner : MonoBehaviour
     private const float FirstDroneDistance = 90f;
 
     [Tooltip("Drones que pueden aparecer. Se elige uno al azar.")]
-    public GameObject[] obstaclePrefabs;
+    [SerializeField] private GameObject[] obstaclePrefabs;
 
     [Tooltip("Dron del jugador.")]
-    public Transform drone;
+    [SerializeField] private Transform drone;
 
     [Tooltip("Partida a la que se suman los puntos. Si está vacío, se busca al empezar.")]
-    public GameController gameController;
+    [SerializeField] private GameController gameController;
 
     [Tooltip("Segundos entre oleadas al empezar, antes de aplicar dificultad y modo.")]
-    public float baseSpawnInterval = 3.2f;
+    [SerializeField] private float baseSpawnInterval = 3.2f;
 
     [Tooltip("Segundos entre oleadas al final de la rampa de dificultad.")]
-    public float minSpawnInterval = 1.5f;
+    [SerializeField] private float minSpawnInterval = 1.5f;
 
     [Tooltip("Distancia mínima a la que aparece un dron.")]
-    public float obstacleDistance = 64f;
+    [SerializeField] private float obstacleDistance = 64f;
 
     [Tooltip("Distancia a la que aparecen los drones, lo bastante lejos para que los tape la niebla.")]
     [SerializeField, Min(60f)] private float spawnDistance = 180f;
@@ -36,16 +36,16 @@ public class ObstacleSpawner : MonoBehaviour
     [SerializeField] private Vector2 spawnSpread = new Vector2(4.5f, 1.5f);
 
     [Tooltip("Velocidad de los drones al empezar.")]
-    public float baseObstacleSpeed = 15f;
+    [SerializeField] private float baseObstacleSpeed = 15f;
 
     [Tooltip("Velocidad de los drones al final de la rampa.")]
-    public float maxObstacleSpeed = 27f;
+    [SerializeField] private float maxObstacleSpeed = 27f;
 
     [Tooltip("Segundos hasta alcanzar la dificultad máxima.")]
-    public float difficultyRampDuration = 90f;
+    [SerializeField] private float difficultyRampDuration = 90f;
 
     [Tooltip("Drones creados al empezar para reutilizarlos.")]
-    public int poolSize = 18;
+    [SerializeField] private int poolSize = 18;
 
     private readonly Queue<ObstacleMovement> pool = new Queue<ObstacleMovement>();
     private readonly List<ObstacleMovement> activeObstacles = new List<ObstacleMovement>();
@@ -105,13 +105,14 @@ public class ObstacleSpawner : MonoBehaviour
     /// <summary>Coloca los drones fijos del tutorial.</summary>
     private void SpawnTutorialCourse()
     {
-        float closingSpeed = baseObstacleSpeed + (pilot != null ? pilot.forwardSpeed : 8f);
+        float closingSpeed = baseObstacleSpeed + (pilot != null ? pilot.ForwardSpeed : 8f);
         foreach (Vector3 position in TutorialCourse.Positions(drone.position, runwayCenterX, closingSpeed))
         {
             SpawnObstacle(position, 0f);
         }
     }
 
+    /// <summary>Mueve los drones y saca las oleadas nuevas.</summary>
     void FixedUpdate()
     {
         if (drone == null || (gameController != null && !gameController.IsPlaying))
@@ -194,8 +195,8 @@ public class ObstacleSpawner : MonoBehaviour
     {
         // El jugador puede activar el turbo después de generar el dron.
         float closingSpeed = maxObstacleSpeed + (pilot != null ? pilot.MaxForwardSpeed : 8f);
-        float minHeight = pilot != null ? pilot.minHeight : 1.5f;
-        float maxHeight = pilot != null ? pilot.maxHeight : 18f;
+        float minHeight = pilot != null ? pilot.MinHeight : 1.5f;
+        float maxHeight = pilot != null ? pilot.MaxHeight : 18f;
         float x = drone.position.x + Random.Range(-spawnSpread.x, spawnSpread.x);
         float y = Mathf.Clamp(drone.position.y + Random.Range(-spawnSpread.y, spawnSpread.y), minHeight, maxHeight);
         float z = drone.position.z + Mathf.Max(distance, obstacleDistance, closingSpeed * 1.65f);

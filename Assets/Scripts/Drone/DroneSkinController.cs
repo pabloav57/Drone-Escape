@@ -1,5 +1,6 @@
 using UnityEngine;
 
+/// <summary>Tiñe el dron con la skin elegida en el menú.</summary>
 public class DroneSkinController : MonoBehaviour
 {
     public const string SkinKey = "SelectedSkin";
@@ -14,26 +15,32 @@ public class DroneSkinController : MonoBehaviour
         new Color(0.92f, 0.92f, 0.92f)
     };
 
+    [Tooltip("Cuánto tiñe el color de la skin: 1 es el color puro y menos lo acerca al blanco.")]
     [Range(0.35f, 1.5f)]
-    public float tintStrength = 0.85f;
+    [SerializeField] private float tintStrength = 0.85f;
 
     private Renderer[] cachedRenderers;
 
+    /// <summary>Guarda los Renderer del dron y de sus hijos.</summary>
     void Awake()
     {
         cachedRenderers = GetComponentsInChildren<Renderer>(true);
     }
 
+    /// <summary>Aplica la skin guardada cada vez que se activa el objeto.</summary>
     void OnEnable()
     {
         ApplySavedSkin();
     }
 
+    /// <summary>Aplica la skin guardada en las preferencias.</summary>
     public void ApplySavedSkin()
     {
         ApplySkin(PlayerPrefs.GetInt(SkinKey, 0));
     }
 
+    /// <summary>Tiñe el dron con una de las skins.</summary>
+    /// <param name="skinIndex">Posición en la lista de colores; se ajusta si queda fuera.</param>
     public void ApplySkin(int skinIndex)
     {
         if (cachedRenderers == null || cachedRenderers.Length == 0)
@@ -60,6 +67,7 @@ public class DroneSkinController : MonoBehaviour
         }
     }
 
+    /// <summary>Pone el color en las propiedades que use el material.</summary>
     private void ApplyColorToMaterial(Material material, Color color)
     {
         if (material == null)

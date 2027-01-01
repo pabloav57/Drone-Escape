@@ -126,6 +126,7 @@ public class HudEffects : MonoBehaviour
         rect.offsetMax = Vector2.zero;
     }
 
+    /// <summary>Crea el texto "+puntos" junto al marcador.</summary>
     private void CreateScorePopupText(Transform parent)
     {
         if (scorePopupText != null || scoreText == null)
@@ -152,6 +153,7 @@ public class HudEffects : MonoBehaviour
         rect.sizeDelta = new Vector2(150f, 42f);
     }
 
+    /// <summary>Crea el aviso de nuevo récord.</summary>
     private void CreateRecordPopupText(Transform parent)
     {
         if (recordPopupText != null || bestScoreText == null)
@@ -178,6 +180,7 @@ public class HudEffects : MonoBehaviour
         rect.sizeDelta = new Vector2(360f, 48f);
     }
 
+    /// <summary>Crea el rótulo de etapa superada, oculto.</summary>
     private void CreateObjectivePopupText(Transform parent, TMP_FontAsset font)
     {
         if (objectivePopupText != null)
@@ -210,6 +213,7 @@ public class HudEffects : MonoBehaviour
         objectivePopupText.rectTransform.sizeDelta = rect.sizeDelta;
     }
 
+    /// <summary>Agranda el marcador y, si hay récord, también el récord.</summary>
     private IEnumerator ScorePulseRoutine(bool isNewRecord)
     {
         if (scoreText == null)
@@ -247,6 +251,7 @@ public class HudEffects : MonoBehaviour
         scorePulseRoutine = null;
     }
 
+    /// <summary>Hace subir y desaparecer el "+puntos".</summary>
     private IEnumerator ScorePopupRoutine(int amount, bool isNewRecord)
     {
         scorePopupText.text = "+" + amount;
@@ -300,6 +305,7 @@ public class HudEffects : MonoBehaviour
         scorePopupRoutine = null;
     }
 
+    /// <summary>Sube y desvanece el rótulo de etapa superada.</summary>
     private IEnumerator ObjectivePopupRoutine(int completedStages)
     {
         objectivePopupText.text = $"¡Etapa {completedStages} superada!";
@@ -323,6 +329,7 @@ public class HudEffects : MonoBehaviour
         objectivePopupRoutine = null;
     }
 
+    /// <summary>Destello rojo que se apaga.</summary>
     private IEnumerator ImpactFlashRoutine()
     {
         if (impactFlashImage == null)
@@ -349,6 +356,7 @@ public class HudEffects : MonoBehaviour
         impactFlashRoutine = null;
     }
 
+    /// <summary>Lanza una ráfaga de partículas en el punto del choque.</summary>
     private void CreateImpactParticles(Vector3 worldPosition)
     {
         GameObject particlesObject = new GameObject("DroneImpactParticles");

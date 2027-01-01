@@ -1,14 +1,22 @@
 using UnityEngine;
 
+/// <summary>Genera un terreno con ruido Perlin y lo cubre de planos. Ninguna escena ni prefab lo usa ahora.</summary>
 public class TerrainGenerator : MonoBehaviour
 {
-    public int width = 512;  // Ancho del terreno
-    public int height = 512; // Altura del terreno
-    public float detail = 10f;  // Detalle de la textura
-    public Transform player;  // Referencia al jugador
-    public GameObject planePrefab;  // Prefab de Plane para el terreno
-    public float planeScale = 2f;  // Escala del Plane
+    [Tooltip("Ancho del terreno en muestras de altura.")]
+    [SerializeField] private int width = 512;  // Ancho del terreno
+    [Tooltip("Largo del terreno en muestras de altura.")]
+    [SerializeField] private int height = 512; // Altura del terreno
+    [Tooltip("Escala del ruido. Más valor, colinas más suaves.")]
+    [SerializeField] private float detail = 10f;  // Detalle de la textura
+    [Tooltip("Referencia al jugador. No se usa todavía.")]
+    [SerializeField] private Transform player;  // Referencia al jugador
+    [Tooltip("Plano que se repite sobre el terreno.")]
+    [SerializeField] private GameObject planePrefab;  // Prefab de Plane para el terreno
+    [Tooltip("Escala de cada plano y separación entre ellos. Al menos 1.")]
+    [SerializeField] private float planeScale = 2f;  // Escala del Plane
 
+    /// <summary>Crea el terreno, su colisionador y los planos.</summary>
     void Start()
     {
         // Crear el terreno
@@ -28,6 +36,7 @@ public class TerrainGenerator : MonoBehaviour
         AddPlanesToTerrain(terrain);
     }
 
+    /// <summary>Aplica al terreno la resolución y las alturas.</summary>
     TerrainData GenerateTerrainData(TerrainData terrainData)
     {
         terrainData.heightmapResolution = Mathf.Max(width, height) + 1;
@@ -35,6 +44,7 @@ public class TerrainGenerator : MonoBehaviour
         return terrainData;
     }
 
+    /// <summary>Calcula las alturas con ruido Perlin.</summary>
     float[,] GenerateHeights()
     {
         float[,] heights = new float[width, height];
@@ -48,6 +58,7 @@ public class TerrainGenerator : MonoBehaviour
         return heights;
     }
 
+    /// <summary>Coloca copias del plano siguiendo la altura del terreno.</summary>
     void AddPlanesToTerrain(Terrain terrain)
     {
         if (planePrefab == null)

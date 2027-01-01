@@ -87,6 +87,7 @@ public class DroneInput : MonoBehaviour
         Recenter();
     }
 
+    /// <summary>Apaga la lectura táctil avanzada si se había activado.</summary>
     void OnDestroy()
     {
         if (flightControl == FlightControl.Touch)
@@ -109,6 +110,7 @@ public class DroneInput : MonoBehaviour
     }
 
     // El Input System entrega la gravedad ya orientada según la pantalla (vale para los dos modos horizontales).
+    /// <summary>Lee la gravedad del sensor disponible.</summary>
     private Vector3 ReadGravity()
     {
         if (GravitySensor.current != null)

@@ -6,47 +6,47 @@ using UnityEngine;
 public class DroneController : MonoBehaviour
 {
     [Tooltip("Velocidad hacia los lados.")]
-    public float lateralSpeed = 5f;
+    [SerializeField] private float lateralSpeed = 5f;
 
     [Tooltip("Velocidad al subir y bajar.")]
-    public float verticalSpeed = 5f;
+    [SerializeField] private float verticalSpeed = 5f;
 
     [Tooltip("Velocidad de avance sin turbo. El generador de obstáculos también la usa.")]
-    public float forwardSpeed = 8f;
+    [SerializeField] private float forwardSpeed = 8f;
 
     [Tooltip("Multiplicador de velocidad de avance mientras mantienes pulsado Espacio.")]
     [Min(1f)]
-    public float turboMultiplier = 1.75f;
+    [SerializeField] private float turboMultiplier = 1.75f;
 
     [Tooltip("Grados que se inclina el dron al moverse a un lado.")]
-    public float tiltAngle = 30f;
+    [SerializeField] private float tiltAngle = 30f;
 
     [Tooltip("Rapidez con la que se inclina y se endereza. Más alto, más brusco.")]
-    public float tiltSmoothness = 8f;
+    [SerializeField] private float tiltSmoothness = 8f;
 
     [Tooltip("Rapidez con la que alcanza la velocidad pedida. Más bajo, más inercia.")]
-    public float movementSmoothness = 10f;
+    [SerializeField] private float movementSmoothness = 10f;
 
     [Tooltip("Distancia máxima a cada lado. Al empezar, nunca queda por debajo de 36.")]
-    public float horizontalLimit = 36f;
+    [SerializeField] private float horizontalLimit = 36f;
 
     [Tooltip("Altura mínima de vuelo.")]
-    public float minHeight = 1.5f;
+    [SerializeField] private float minHeight = 1.5f;
 
     [Tooltip("Altura máxima de vuelo.")]
-    public float maxHeight = 18f;
+    [SerializeField] private float maxHeight = 18f;
 
     [Tooltip("Color que toma el dron al chocar.")]
-    public Color crashTint = new Color(1f, 0.3f, 0.3f, 1f);
+    [SerializeField] private Color crashTint = new Color(1f, 0.3f, 0.3f, 1f);
 
     [Tooltip("Segundos que dura ese color.")]
-    public float crashFlashDuration = 0.35f;
+    [SerializeField] private float crashFlashDuration = 0.35f;
 
     [Tooltip("Rapidez con la que se recupera tras el empujón del perseguidor.")]
-    public float instabilityRecoverySpeed = 2.4f;
+    [SerializeField] private float instabilityRecoverySpeed = 2.4f;
 
     [Tooltip("Fuerza máxima de ese empujón.")]
-    public float maxInstability = 0.85f;
+    [SerializeField] private float maxInstability = 0.85f;
 
     private bool isColliding;
     private Rigidbody rb;
@@ -59,13 +59,22 @@ public class DroneController : MonoBehaviour
     private DroneSkinController skinController;
 
     [Tooltip("Sonido del turbo.")]
-    public SpaceSoundController spaceSoundController;
+    [SerializeField] private SpaceSoundController spaceSoundController;
 
     [Tooltip("Sonidos al moverse en cada dirección.")]
-    public MovementSoundController movementSoundController;
+    [SerializeField] private MovementSoundController movementSoundController;
 
     [Tooltip("Partida en curso. Sin ella el dron vuela sin pausa ni Game Over.")]
-    public GameController gameController;
+    [SerializeField] private GameController gameController;
+
+    /// <summary>Velocidad de avance sin turbo.</summary>
+    public float ForwardSpeed => forwardSpeed;
+
+    /// <summary>Altura mínima de vuelo.</summary>
+    public float MinHeight => minHeight;
+
+    /// <summary>Altura máxima de vuelo.</summary>
+    public float MaxHeight => maxHeight;
 
     /// <summary>Velocidad de avance con turbo.</summary>
     public float MaxForwardSpeed => forwardSpeed * Mathf.Max(1f, turboMultiplier);
@@ -102,6 +111,7 @@ public class DroneController : MonoBehaviour
         pilotInput.Initialize(RunSettings.Control, gameController);
     }
 
+    /// <summary>Mueve e inclina el dron en el paso de física. Quieto si ha chocado o la partida está parada.</summary>
     void FixedUpdate()
     {
         if (isColliding)
@@ -124,6 +134,7 @@ public class DroneController : MonoBehaviour
         RotateDrone(input.x);
     }
 
+    /// <summary>Lee el control y actualiza el turbo y los sonidos.</summary>
     void Update()
     {
         if (isColliding || (gameController != null && !gameController.IsPlaying))
@@ -140,6 +151,7 @@ public class DroneController : MonoBehaviour
         HandleMovementSounds(pilotInput.Direction.x, pilotInput.Direction.y);
     }
 
+    /// <summary>Choque con un colisionador sólido.</summary>
     void OnCollisionEnter(Collision collision)
     {
         if (IsDangerousHit(collision.transform))
@@ -148,6 +160,7 @@ public class DroneController : MonoBehaviour
         }
     }
 
+    /// <summary>Choque con un drone, cuyos colisionadores son activadores.</summary>
     void OnTriggerEnter(Collider other)
     {
         if (IsDangerousHit(other.transform))

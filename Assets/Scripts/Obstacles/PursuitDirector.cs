@@ -56,6 +56,7 @@ public class PursuitDirector : MonoBehaviour
         active = mode == FlightMode.Pursuit;
     }
 
+    /// <summary>Cuenta el tiempo de la fase actual y avisa a la partida.</summary>
     void Update()
     {
         if (!active || erraticDronePrefab == null || drone == null ||

@@ -49,6 +49,7 @@ public class MenuSkinSelector : MonoBehaviour
         RefreshPreview();
     }
 
+    /// <summary>Guarda la skin elegida y actualiza la vista previa.</summary>
     private void OnSkinChanged(int value)
     {
         PlayerPrefs.SetInt(DroneSkinController.SkinKey, value);

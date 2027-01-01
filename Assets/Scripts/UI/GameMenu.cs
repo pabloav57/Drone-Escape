@@ -111,6 +111,7 @@ public class GameMenu : MonoBehaviour
         StartFade(0f);
     }
 
+    /// <summary>Oculta la ventana y sus botones sin fundido.</summary>
     private void HideImmediately()
     {
         if (gameOverText != null)
@@ -130,6 +131,7 @@ public class GameMenu : MonoBehaviour
         }
     }
 
+    /// <summary>Empieza un fundido y cancela el anterior.</summary>
     private void StartFade(float targetAlpha)
     {
         // Solo puede haber un fundido activo: uno anterior podría ocultar el menú recién abierto.
@@ -169,6 +171,7 @@ public class GameMenu : MonoBehaviour
         }
     }
 
+    /// <summary>Fija la opacidad y si se puede interactuar.</summary>
     private void SetVisibility(float alpha, bool interactive)
     {
         if (canvasGroup == null)
@@ -181,6 +184,7 @@ public class GameMenu : MonoBehaviour
         canvasGroup.blocksRaycasts = interactive;
     }
 
+    /// <summary>Muestra u oculta un botón, si existe.</summary>
     private static void SetActive(Button button, bool active)
     {
         if (button != null)
@@ -189,6 +193,7 @@ public class GameMenu : MonoBehaviour
         }
     }
 
+    /// <summary>Asocia una acción a un botón, si existe.</summary>
     private static void Connect(Button button, Action action)
     {
         if (button != null)
@@ -439,6 +444,7 @@ public class GameMenu : MonoBehaviour
 
             }
 
+    /// <summary>Muestra u oculta el volumen, con los valores guardados.</summary>
     private void SetAudioControlsVisible(bool visible)
     {
         if (audioControls == null)

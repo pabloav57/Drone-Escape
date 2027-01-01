@@ -1,5 +1,6 @@
 using UnityEngine;
 
+/// <summary>Dron perseguidor: embiste hacia donde se avisó, te sigue de lado y te desestabiliza.</summary>
 public class ErraticDroneMovement : MonoBehaviour
 {
     private const float ChargeDuration = 1.4f;
@@ -9,8 +10,11 @@ public class ErraticDroneMovement : MonoBehaviour
     private const float PassingGap = 5.5f;
     private const float WaitingDistance = 4f;
 
+    [Tooltip("Distancia a la que empuja al jugador. 0 no empuja.")]
     [SerializeField, Min(0f)] private float destabilizeRadius = 9f;
+    [Tooltip("Fuerza de cada empujón.")]
     [SerializeField, Min(0f)] private float destabilizeStrength = 0.42f;
+    [Tooltip("Segundos mínimos entre un empujón y el siguiente.")]
     [SerializeField, Min(0.05f)] private float destabilizeCooldown = 0.35f;
 
     private Transform target;
@@ -28,6 +32,7 @@ public class ErraticDroneMovement : MonoBehaviour
 
     public bool IsThreatActive { get; private set; }
 
+    /// <summary>Prepara el cuerpo, los colisionadores y el color, y empieza la embestida.</summary>
     public void BeginPursuit(Transform player, Vector2 warnedPosition, float approachSide, float approachSpeed)
     {
         target = player;
@@ -71,6 +76,7 @@ public class ErraticDroneMovement : MonoBehaviour
         }
     }
 
+    /// <summary>Deja de ser peligroso, se aleja y se destruye.</summary>
     public void BeginRetreat()
     {
         IsThreatActive = false;
@@ -82,6 +88,7 @@ public class ErraticDroneMovement : MonoBehaviour
         Destroy(gameObject, 2f);
     }
 
+    /// <summary>Punto al que se dirige después de embestir: a un lado del jugador y un poco por delante.</summary>
     private Vector3 FollowPoint()
     {
         // Stay on the side the charge ended on, so it never cuts across the pilot.
@@ -105,11 +112,12 @@ public class ErraticDroneMovement : MonoBehaviour
         }
 
         // Keep the whole bobbing motion above the lowest height the pilot can fly.
-        float floor = pilot != null ? pilot.minHeight : 1.5f;
+        float floor = pilot != null ? pilot.MinHeight : 1.5f;
         float bobCenter = Mathf.Max(flightHeight, floor + BobAmplitude);
         return new Vector3(target.position.x + side * gap, bobCenter + Mathf.Sin(age * 2.2f) * BobAmplitude, target.position.z + depth);
     }
 
+    /// <summary>Avanza hacia su destino y, si está cerca, empuja al jugador.</summary>
     void FixedUpdate()
     {
         if (target == null || body == null)

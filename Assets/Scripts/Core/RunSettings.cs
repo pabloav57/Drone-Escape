@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 
+/// <summary>Preferencias de la partida y récords, guardados en PlayerPrefs.</summary>
 internal static class RunSettings
 {
     private const string DifficultyKey = "SelectedDifficulty";
@@ -13,17 +14,23 @@ internal static class RunSettings
     public const float TutorialSidewaysDuration = 5f;
     public const float TutorialDuration = 12f;
 
+    /// <summary>Dificultad guardada, de 0 a 3.</summary>
     public static int Difficulty => Mathf.Clamp(PlayerPrefs.GetInt(DifficultyKey, 1), 0, 3);
+    /// <summary>Modo de juego guardado.</summary>
     public static FlightMode Mode => PlayerPrefs.GetInt(LegacyPursuitKey, 0) == 1
         ? FlightMode.Pursuit
         : (FlightMode)Mathf.Clamp(PlayerPrefs.GetInt(ModeKey, 0), 0, ModeNames.Length - 1);
 
+    /// <summary>Indica si hay pantalla táctil.</summary>
     public static bool TouchAvailable => Application.isMobilePlatform || Touchscreen.current != null;
+    /// <summary>Indica si la interfaz debe adaptarse a móvil.</summary>
     public static bool UseMobileLayout => Application.isMobilePlatform ||
         (Application.platform == RuntimePlatform.WebGLPlayer && Touchscreen.current != null);
+    /// <summary>Indica si hay sensor de inclinación.</summary>
     public static bool GyroscopeAvailable => GravitySensor.current != null ||
         Accelerometer.current != null;
 
+    /// <summary>Control elegido. Si no existe en este dispositivo, devuelve uno que sí.</summary>
     public static FlightControl Control
     {
         get
@@ -44,33 +51,39 @@ internal static class RunSettings
         }
     }
 
+    /// <summary>Guarda el modo de juego.</summary>
     public static void SelectMode(FlightMode mode)
     {
         PlayerPrefs.SetInt(ModeKey, (int)mode);
         PlayerPrefs.SetInt(LegacyPursuitKey, 0);
     }
 
+    /// <summary>Guarda la dificultad.</summary>
     public static void SelectDifficulty(int difficulty)
     {
         PlayerPrefs.SetInt(DifficultyKey, difficulty);
     }
 
+    /// <summary>Guarda el tipo de control.</summary>
     public static void SelectControl(FlightControl control)
     {
         PlayerPrefs.SetInt(ControlKey, (int)control);
     }
 
+    /// <summary>Récord de un modo y dificultad; 0 si no hay.</summary>
     public static int GetBestScore(FlightMode mode, int difficulty)
     {
         return PlayerPrefs.GetInt(BestScoreKey(mode, difficulty), 0);
     }
 
+    /// <summary>Guarda el récord de un modo y dificultad.</summary>
     public static void SaveBestScore(FlightMode mode, int difficulty, int score)
     {
         PlayerPrefs.SetInt(BestScoreKey(mode, difficulty), score);
         PlayerPrefs.Save();
     }
 
+    /// <summary>Clave del récord en PlayerPrefs.</summary>
     private static string BestScoreKey(FlightMode mode, int difficulty)
     {
         return $"BestObstacleScore.{(int)mode}.{difficulty}";

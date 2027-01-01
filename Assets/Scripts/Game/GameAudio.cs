@@ -78,6 +78,7 @@ public class GameAudio : MonoBehaviour
         Play(isNewRecord ? recordBlipClip : scoreBlipClip, 1f);
     }
 
+    /// <summary>Reproduce un clip una vez, si hay fuente y clip.</summary>
     private void Play(AudioClip clip, float volume)
     {
         if (source != null && clip != null)

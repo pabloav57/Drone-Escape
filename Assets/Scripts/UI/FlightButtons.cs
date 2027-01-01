@@ -100,6 +100,7 @@ public class FlightButtons : MonoBehaviour
         return button;
     }
 
+    /// <summary>Coloca y dimensiona un botón, si existe.</summary>
     private static void Position(Button button, Vector2 position, Vector2 size, bool visible)
     {
         if (button == null)

@@ -140,7 +140,7 @@ public class MainMenu : MonoBehaviour
             startButtonBaseScale = startButton.transform.localScale;
         }
 
-        SetOverlayAlpha(1f);
+        ScreenFade.SetAlpha(transitionOverlay, 1f);
         StartCoroutine(IntroRoutine());
     }
 
@@ -351,7 +351,7 @@ public class MainMenu : MonoBehaviour
             float progress = Mathf.Clamp01(elapsed / menuIntroDuration);
             float eased = Mathf.SmoothStep(0f, 1f, progress);
 
-            SetOverlayAlpha(1f - eased);
+            ScreenFade.SetAlpha(transitionOverlay, 1f - eased);
             if (startMenuCanvasGroup != null)
             {
                 startMenuCanvasGroup.alpha = eased;
@@ -360,7 +360,7 @@ public class MainMenu : MonoBehaviour
             yield return null;
         }
 
-        SetOverlayAlpha(0f);
+        ScreenFade.SetAlpha(transitionOverlay, 0f);
         if (startMenuCanvasGroup != null)
         {
             startMenuCanvasGroup.alpha = 1f;
@@ -392,25 +392,11 @@ public class MainMenu : MonoBehaviour
                 startMenuCanvasGroup.alpha = 1f - eased;
             }
 
-            SetOverlayAlpha(eased);
+            ScreenFade.SetAlpha(transitionOverlay, eased);
             yield return null;
         }
 
         SceneManager.LoadScene(sceneName);
-    }
-
-    /// <summary>Cambia la opacidad de la capa de transición.</summary>
-    private void SetOverlayAlpha(float alpha)
-    {
-        if (transitionOverlay == null)
-        {
-            return;
-        }
-
-        transitionOverlay.gameObject.SetActive(alpha > 0.001f);
-        Color color = transitionOverlay.color;
-        color.a = alpha;
-        transitionOverlay.color = color;
     }
 
     /// <summary>Hace latir el botón Empezar.</summary>

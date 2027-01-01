@@ -14,13 +14,6 @@ public class GameController : MonoBehaviour
 {
     private static int restartBuildIndex = -1;
 
-    private static readonly (FlightRegion region, string name, string title)[] Route =
-    {
-        (FlightRegion.City, "Ciudad", "Supera la ciudad"),
-        (FlightRegion.Countryside, "Campo", "Cruza el campo"),
-        (FlightRegion.Mountains, "Montaña", "Cruza la montaña")
-    };
-
     [Tooltip("Panel inicial de la escena, que se oculta al empezar.")]
     [SerializeField] private GameObject startMenu;
     [Tooltip("Texto de la cuenta atrás.")]
@@ -45,8 +38,6 @@ public class GameController : MonoBehaviour
     private bool isPaused = true;
     private bool isTransitioning;
     private bool isCountingDown = true;
-    private int currentScore;
-    private int bestScore;
     private int selectedDifficulty;
     private FlightMode selectedGameMode;
     private FlightControl selectedControl;
@@ -54,19 +45,10 @@ public class GameController : MonoBehaviour
     private float pursuitRemainingTime;
     private DroneController pilot;
     private Vector3 startTextBaseScale = Vector3.one;
-    private bool reachedNewRecord;
-    private int completedStages;
-    /// <summary>Posición de la etapa actual en el recorrido.</summary>
-    private int RouteIndex => completedStages % Route.Length;
+    private RunScore score;
+    private StageProgress stages;
     /// <summary>Zona de la etapa actual.</summary>
-    internal FlightRegion Region => Route[RouteIndex].region;
-    /// <summary>Nombre de la zona actual.</summary>
-    private string StageName => Route[RouteIndex].name;
-    /// <summary>Texto con el número y el nombre de la etapa.</summary>
-    private string StageLabel => $"Etapa {completedStages + 1} · {StageName}";
-
-    private string objectiveHeader;
-    private RunObjective objective;
+    internal FlightRegion Region => stages != null ? stages.Region : FlightRegion.City;
     private GameAudio gameAudio;
     private GameMenu menu;
     private GameHud hud;
@@ -74,7 +56,7 @@ public class GameController : MonoBehaviour
     private FlightButtons flightButtons;
 
     /// <summary>Obstáculos superados en esta partida.</summary>
-    public int CurrentScore => currentScore;
+    public int CurrentScore => score != null ? score.Current : 0;
     /// <summary>Indica si se está jugando: ni pausa, ni Game Over, ni transición.</summary>
     public bool IsPlaying => !isGameOver && !isPaused && !isTransitioning;
     /// <summary>Indica si es el tutorial.</summary>
@@ -132,11 +114,8 @@ public class GameController : MonoBehaviour
         selectedGameMode = RunSettings.Mode;
         selectedControl = RunSettings.Control;
         pilot = drone != null ? drone.GetComponent<DroneController>() : null;
-        if (!IsTutorial)
-        {
-            bestScore = RunSettings.GetBestScore(selectedGameMode, selectedDifficulty);
-        }
-        ConfigureRunObjective();
+        score = new RunScore(selectedGameMode, selectedDifficulty);
+        stages = new StageProgress(selectedGameMode, selectedDifficulty);
 
         ConfigureHudPresentation();
         menu.Initialize(IsTutorial, RestartGame, ResumeGameFromButton, ReturnToMainMenu, ExitGame);
@@ -149,7 +128,7 @@ public class GameController : MonoBehaviour
         int buildIndex = SceneManager.GetActiveScene().buildIndex;
         bool quickRestart = restartBuildIndex >= 0 && restartBuildIndex == buildIndex;
         restartBuildIndex = -1;
-        SetOverlayAlpha(quickRestart ? 0f : 1f);
+        ScreenFade.SetAlpha(transitionOverlay, quickRestart ? 0f : 1f);
 
         if (startText != null)
         {
@@ -246,7 +225,7 @@ public class GameController : MonoBehaviour
         isGameOver = true;
         isPaused = true;
         gameOverTime = Time.unscaledTime;
-        if (IsTutorial && objective.IsCompleted)
+        if (IsTutorial && stages.IsCompleted)
         {
             gameAudio.PlayScore(true);
         }
@@ -265,18 +244,10 @@ public class GameController : MonoBehaviour
     void ShowGameOverMenu()
     {
         string message = IsTutorial
-            ? objective.IsCompleted
-                ? "<size=54><color=#6DFF9C>Tutorial completado</color></size>"
-                : "<size=54><color=#FF4D5E>Vuelve a intentarlo</color></size>"
-            : "<size=54><color=#FF4D5E>Game Over</color></size>\n" +
-            $"<size=26><color=#AAB6FF>{StageLabel}</color></size>\n" +
-            (reachedNewRecord ? "<size=28><color=#FFE27A><b>NUEVO RÉCORD</b></color></size>\n" : "") +
-            $"<size=24><color=#6DFF9C>Etapas superadas: {completedStages}</color>" +
-            (selectedGameMode == FlightMode.Pursuit ? " · " + GetObjectiveProgressText() : "") + "</size>\n" +
-            "<size=34>Obstáculos: <color=#FFFFFF>" + currentScore + "</color></size>\n" +
-            "<size=28>Récord: <color=#FFE27A>" + bestScore + "</color></size>\n" +
-            "<size=24>Tiempo: " + elapsedTime.ToString("F2") + "s</size>\n\n" +
-            (selectedControl == FlightControl.Keyboard ? "<size=22><color=#BFC7D8>Espacio o Enter para reiniciar</color></size>" : "");
+            ? RunMessages.Tutorial(stages.IsCompleted)
+            : RunMessages.GameOver(stages.Label, score.ReachedNewRecord, stages.CompletedStages,
+                selectedGameMode == FlightMode.Pursuit ? GetObjectiveProgressText() : null,
+                score.Current, score.Best, elapsedTime, selectedControl == FlightControl.Keyboard);
 
         menu.Show(message, false, !IsTutorial);
     }
@@ -289,16 +260,8 @@ public class GameController : MonoBehaviour
         flightButtons.Refresh(IsPlaying);
         RefreshFlightInstruction();
 
-        string message =
-            "<size=54><color=#FFE27A>Pausa</color></size>\n" +
-            $"<size=26><color=#AAB6FF>{(IsTutorial ? "Tutorial" : StageLabel)}</color></size>\n\n" +
-            (IsTutorial ? "" : "<size=34>Obstáculos: <color=#FFFFFF>" + currentScore + "</color></size>\n") +
-            "<size=24>Objetivo: <color=#6DFF9C>" + GetObjectiveProgressText() + "</color></size>\n" +
-            (IsTutorial ? "" : "<size=28>Récord: <color=#FFE27A>" + bestScore + "</color></size>\n") +
-            "<size=24>Tiempo: " + elapsedTime.ToString("F2") + "s</size>\n\n" +
-            (selectedControl == FlightControl.Keyboard ? "<size=22><color=#BFC7D8>ESC para reanudar</color></size>" : "");
-
-        menu.Show(message, true, true);
+        menu.Show(RunMessages.Pause(IsTutorial, stages.Label, score.Current, GetObjectiveProgressText(),
+            score.Best, elapsedTime, selectedControl == FlightControl.Keyboard), true, true);
     }
 
     /// <summary>Cierra la pausa.</summary>
@@ -361,16 +324,7 @@ public class GameController : MonoBehaviour
             return;
         }
 
-        currentScore += amount;
-
-        bool isNewRecord = currentScore > bestScore;
-
-        if (isNewRecord)
-        {
-            bestScore = currentScore;
-            reachedNewRecord = true;
-            RunSettings.SaveBestScore(selectedGameMode, selectedDifficulty, bestScore);
-        }
+        bool isNewRecord = score.Add(amount);
 
         PlayScoreFeedback(amount, isNewRecord);
         RefreshHud();
@@ -395,7 +349,7 @@ public class GameController : MonoBehaviour
     {
         if (IsPlaying && selectedGameMode == FlightMode.Pursuit)
         {
-            objective.RecordPursuitEscape();
+            stages.RecordPursuitEscape();
             EvaluateRunObjective();
         }
     }
@@ -403,7 +357,7 @@ public class GameController : MonoBehaviour
     /// <summary>Actualiza los marcadores.</summary>
     private void RefreshHud()
     {
-        hud.ShowStats(elapsedTime, currentScore, bestScore);
+        hud.ShowStats(elapsedTime, score.Current, score.Best);
         hud.ShowMode(RunSettings.ModeNames[(int)selectedGameMode],
             selectedGameMode == FlightMode.Pursuit ? pursuitPhase : default, pursuitRemainingTime);
         RefreshFlightInstruction();
@@ -467,27 +421,20 @@ public class GameController : MonoBehaviour
     /// <summary>Actualiza el panel del objetivo.</summary>
     private void RefreshObjectiveHud()
     {
-        string progress = objective.IsCompleted ? "COMPLETADO" : GetObjectiveProgressText();
-        hud.ShowObjective(objectiveHeader, objective.Title, progress);
+        string progress = stages.IsCompleted ? "COMPLETADO" : GetObjectiveProgressText();
+        hud.ShowObjective(stages.Header, stages.Title, progress);
     }
 
     /// <summary>Texto del progreso del objetivo.</summary>
     private string GetObjectiveProgressText()
     {
-        return objective.GetProgressText(currentScore, elapsedTime);
-    }
-
-    /// <summary>Crea la meta de la etapa actual, que cuenta desde la puntuación y el tiempo de este momento.</summary>
-    private void ConfigureRunObjective()
-    {
-        objectiveHeader = IsTutorial ? "OBJETIVO" : $"ETAPA {completedStages + 1} · {StageName.ToUpperInvariant()}";
-        objective = new RunObjective(selectedGameMode, selectedDifficulty, Route[RouteIndex].title, currentScore, elapsedTime);
+        return stages.GetProgressText(score.Current, elapsedTime);
     }
 
     /// <summary>Si se cumple el objetivo, pasa de etapa o termina el tutorial.</summary>
     private void EvaluateRunObjective()
     {
-        if (!IsPlaying || !objective.TryComplete(currentScore, elapsedTime))
+        if (!IsPlaying || !stages.TryComplete(score.Current, elapsedTime))
         {
             return;
         }
@@ -500,10 +447,9 @@ public class GameController : MonoBehaviour
         }
 
         // Cada etapa tiene su propia meta. El marcador y el récord son de toda la partida.
-        completedStages++;
-        ConfigureRunObjective();
+        stages.Advance(score.Current, elapsedTime);
         RefreshObjectiveHud();
-        effects.ShowObjectiveCompleted(completedStages);
+        effects.ShowObjectiveCompleted(stages.CompletedStages);
     }
 
     /// <summary>Efecto y sonido al puntuar.</summary>
@@ -533,26 +479,12 @@ public class GameController : MonoBehaviour
         {
             elapsed += Time.unscaledDeltaTime;
             float progress = Mathf.Clamp01(elapsed / transitionDuration);
-            SetOverlayAlpha(1f - Mathf.SmoothStep(0f, 1f, progress));
+            ScreenFade.SetAlpha(transitionOverlay, 1f - Mathf.SmoothStep(0f, 1f, progress));
             yield return null;
         }
 
-        SetOverlayAlpha(0f);
+        ScreenFade.SetAlpha(transitionOverlay, 0f);
         yield return CountdownToStart(IsTutorial ? 3 : 1);
-    }
-
-    /// <summary>Cambia la opacidad de la capa de transición.</summary>
-    private void SetOverlayAlpha(float alpha)
-    {
-        if (transitionOverlay == null)
-        {
-            return;
-        }
-
-        transitionOverlay.gameObject.SetActive(alpha > 0.001f);
-        Color color = transitionOverlay.color;
-        color.a = alpha;
-        transitionOverlay.color = color;
     }
 
     /// <summary>Hace latir el número de la cuenta atrás.</summary>

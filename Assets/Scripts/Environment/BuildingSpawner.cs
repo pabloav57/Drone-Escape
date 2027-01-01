@@ -69,7 +69,6 @@ public class BuildingSpawner : MonoBehaviour
     private float gapMultiplier = 1f;
     private readonly Transform[] lastBuilding = new Transform[2]; // Izquierda y derecha
     private float currentBuildingSpeed;
-    private float difficultyMultiplier = 1f;
     private FlightMode selectedGameMode;
     private BuildingFacades facades;
 
@@ -140,52 +139,22 @@ public class BuildingSpawner : MonoBehaviour
     /// <summary>Ajusta huecos, velocidad y paso central según la dificultad.</summary>
     void SetDifficulty(int difficultyIndex)
     {
-        switch (difficultyIndex)
-        {
-            case 0:
-                difficultyMultiplier = 0.85f;
-                break;
-            case 1:
-                difficultyMultiplier = 1f;
-                break;
-            case 2:
-                difficultyMultiplier = 1.15f;
-                break;
-            case 3:
-                difficultyMultiplier = 1.3f;
-                break;
-        }
+        float difficultyMultiplier = DifficultySettings.Current.GetLevel(difficultyIndex).buildings;
 
         gapMultiplier = 1f / difficultyMultiplier;
         buildingSpeed *= difficultyMultiplier;
         maxBuildingSpeed *= difficultyMultiplier;
-        centralSafeWidth = Mathf.Max(24f, centralSafeWidth / difficultyMultiplier);
+        centralSafeWidth = Mathf.Max(DifficultySettings.Current.MinSafeWidth, centralSafeWidth / difficultyMultiplier);
     }
 
     /// <summary>Ajusta los mismos valores según el modo.</summary>
     void ApplyGameModeTuning()
     {
-        switch (selectedGameMode)
-        {
-            case FlightMode.Zen:
-                gapMultiplier *= 1.35f;
-                buildingSpeed *= 0.8f;
-                maxBuildingSpeed *= 0.85f;
-                centralSafeWidth *= 1.35f;
-                break;
-            case FlightMode.Rush:
-                gapMultiplier *= 0.85f;
-                buildingSpeed *= 1.15f;
-                maxBuildingSpeed *= 1.2f;
-                centralSafeWidth = Mathf.Max(22f, centralSafeWidth * 0.9f);
-                break;
-            case FlightMode.Pursuit:
-                gapMultiplier *= 1.1f;
-                buildingSpeed *= 1.05f;
-                maxBuildingSpeed *= 1.1f;
-                centralSafeWidth = Mathf.Max(26f, centralSafeWidth * 1.15f);
-                break;
-        }
+        DifficultySettings.Mode tuning = DifficultySettings.Current.GetMode(selectedGameMode);
+        gapMultiplier *= tuning.buildingGap;
+        buildingSpeed *= tuning.buildingSpeed;
+        maxBuildingSpeed *= tuning.buildingMaxSpeed;
+        centralSafeWidth = Mathf.Max(tuning.minSafeWidth, centralSafeWidth * tuning.safeWidth);
     }
 
     /// <summary>Crea los edificios que se reutilizarán.</summary>

@@ -54,7 +54,7 @@ Unity 6.7 LTS (`6000.7.1f1`).
 
 ### Scripts (`Assets/Scripts`)
 
-- `Core` reúne las preferencias de partida y los récords en `RunSettings`, el sonido en `GameAudioSettings`, la imagen en `DisplaySettings` y el paisaje en `SkySettings`. También contiene los tipos `FlightMode`, `FlightControl`, `FlightRegion`, `PursuitPhase` y `SkyMode`.
+- `Core` reúne las preferencias de partida y los récords en `RunSettings`, el sonido en `GameAudioSettings`, la imagen en `DisplaySettings` y el paisaje en `SkySettings`. `DifficultySettings` define cuánto cambia el juego con la dificultad y el modo. También contiene los tipos `FlightMode`, `FlightControl`, `FlightRegion`, `PursuitPhase` y `SkyMode`.
 - `Game` contiene `GameController`, que dirige la partida; `StageProgress` lleva el recorrido de etapas, `RunObjective` define la meta de cada una, `RunScore` la puntuación y el récord, `RunMessages` compone los textos de pausa y "Game Over", y `GameAudio` reproduce los sonidos de la partida.
 - `Drone` agrupa el movimiento y las colisiones en `DroneController`, que recibe el teclado, el táctil y la inclinación de `DroneInput`, las skins en `DroneSkinController`, la cámara en `CameraFollow` y el sonido en `MovementSoundController` y `SpaceSoundController`.
 - `Obstacles` agrupa la generación y el movimiento de los obstáculos en `ObstacleSpawner` y `ObstacleMovement`, el recorrido del tutorial en `TutorialCourse`, el ciclo de la persecución en `PursuitDirector` y el comportamiento del perseguidor en `ErraticDroneMovement`.
@@ -108,6 +108,14 @@ En **Paisaje > Suelo**, elige **Por puntos** para que la pista cambie cada 80 pu
 El menú y la partida usan el material `Assets/Settings/FlightPreview/Suelo.mat`. Puedes ajustar en el Inspector los colores de las cuatro superficies. El shader `Assets/Settings/FlightGround.shader` dibuja el pavimento, las marcas y las balizas. El cielo sólido y la opción de desactivar destellos reducen la intensidad de las balizas durante el vuelo.
 
 En `EnvironmentStyler`, `scorePerBiome` determina los puntos entre cambios. Cada transición dura dos segundos de juego y se detiene al pausar. La pista nocturna conserva el cielo elegido en los ajustes.
+
+### Dificultad y modos
+
+Selecciona `Assets/Resources/DifficultySettings.asset` y edítalo en el Inspector:
+
+- Cada nivel de dificultad tiene un factor para los drones y otro para los edificios.
+- Cada modo tiene sus factores de velocidad, huecos y paso central, el tamaño máximo de las oleadas y la meta de cada etapa.
+- Los factores multiplican los valores base de `ObstacleSpawner` y `BuildingSpawner`, en `GameScene`.
 
 ### Vuelo e interfaz
 

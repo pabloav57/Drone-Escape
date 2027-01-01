@@ -159,24 +159,10 @@ public class ObstacleSpawner : MonoBehaviour
     /// <summary>Ajusta velocidad e intervalos según la dificultad y el modo.</summary>
     private void ConfigureDifficulty()
     {
-        float difficulty = 0.8f + RunSettings.Difficulty * 0.2f;
-        float modeSpeed = 1f;
-        float modeInterval = 1f;
-        switch (mode)
-        {
-            case FlightMode.Zen:
-                modeSpeed = 0.76f;
-                modeInterval = 1.55f;
-                break;
-            case FlightMode.Rush:
-                modeSpeed = 1.15f;
-                modeInterval = 0.78f;
-                break;
-            case FlightMode.Pursuit:
-                modeInterval = 1.1f;
-                break;
-        }
-
+        DifficultySettings settings = DifficultySettings.Current;
+        float difficulty = settings.GetLevel(RunSettings.Difficulty).drones;
+        float modeSpeed = settings.GetMode(mode).droneSpeed;
+        float modeInterval = settings.GetMode(mode).droneInterval;
         baseObstacleSpeed *= difficulty * modeSpeed;
         maxObstacleSpeed = Mathf.Max(baseObstacleSpeed, maxObstacleSpeed * difficulty * modeSpeed);
         baseSpawnInterval *= modeInterval / difficulty;
@@ -187,7 +173,7 @@ public class ObstacleSpawner : MonoBehaviour
     private int WaveSize(float ramp)
     {
         int size = ramp < 0.25f ? 1 : ramp < 0.6f ? 2 : MaxWaveSize;
-        return mode == FlightMode.Zen ? Mathf.Min(size, 2) : size;
+        return Mathf.Min(size, DifficultySettings.Current.GetMode(mode).maxWaveSize);
     }
 
     /// <summary>Saca un dron cerca de la posición del jugador, no siempre de frente, para que quedarse quieto no sea seguro.</summary>

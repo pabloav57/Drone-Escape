@@ -29,18 +29,6 @@ public class MovementSoundController : MonoBehaviour
     [Tooltip("Rapidez con la que cambian volumen y tono.")]
     [SerializeField] private float responseSpeed = 8f;
 
-    /// <summary>Clip al moverse a la izquierda.</summary>
-    public AudioClip LeftSound => aSound;
-
-    /// <summary>Clip al bajar.</summary>
-    public AudioClip DownSound => sSound;
-
-    /// <summary>Clip al subir.</summary>
-    public AudioClip UpSound => wSound;
-
-    /// <summary>Clip al moverse a la derecha.</summary>
-    public AudioClip RightSound => dSound;
-
     /// <summary>Aplica el volumen de motores y prepara la fuente de audio.</summary>
     void Start()
     {
@@ -89,8 +77,37 @@ public class MovementSoundController : MonoBehaviour
         }
     }
 
+    /// <summary>Elige el clip según la dirección y ajusta volumen y tono.</summary>
+    /// <param name="input">Dirección pedida por el jugador.</param>
+    /// <param name="boosting">Indica si va con turbo.</param>
+    public void SetInput(Vector2 input, bool boosting)
+    {
+        if (input.x < -0.1f)
+        {
+            PlaySound(aSound);
+        }
+        else if (input.x > 0.1f)
+        {
+            PlaySound(dSound);
+        }
+        else if (input.y > 0.1f)
+        {
+            PlaySound(wSound);
+        }
+        else if (input.y < -0.1f)
+        {
+            PlaySound(sSound);
+        }
+        else
+        {
+            StopMovementSounds();
+        }
+
+        SetMovementState(input.magnitude, boosting);
+    }
+
     /// <summary>Reproduce en bucle el clip de una dirección.</summary>
-    public void PlaySound(AudioClip clip)
+    private void PlaySound(AudioClip clip)
     {
         if (clip == null || audioSource == null || Time.timeScale == 0f || maxVolume == 0f)
         {
@@ -110,7 +127,7 @@ public class MovementSoundController : MonoBehaviour
     }
 
     /// <summary>Fija el volumen y el tono objetivo.</summary>
-    public void SetMovementState(float intensity, bool boosting)
+    private void SetMovementState(float intensity, bool boosting)
     {
         intensity = Mathf.Clamp01(intensity);
         targetVolume = Mathf.Lerp(idleVolume, maxVolume, intensity);

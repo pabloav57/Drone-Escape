@@ -53,7 +53,7 @@ public class DroneController : MonoBehaviour
     private DroneInput pilotInput;
     private Vector3 smoothedVelocity;
     private Vector2 instabilityInput;
-    private Renderer[] droneRenderers;
+    private DroneCrashFlash crashFlash;
     private CameraFollow cameraFollow;
     private Coroutine crashFlashRoutine;
     private DroneSkinController skinController;
@@ -93,7 +93,7 @@ public class DroneController : MonoBehaviour
         rb.collisionDetectionMode = CollisionDetectionMode.Continuous;
         rb.constraints = RigidbodyConstraints.FreezeRotationX | RigidbodyConstraints.FreezeRotationY;
 
-        droneRenderers = GetComponentsInChildren<Renderer>(true);
+        crashFlash = new DroneCrashFlash(GetComponentsInChildren<Renderer>(true));
         cameraFollow = FindAnyObjectByType<CameraFollow>();
         skinController = GetComponent<DroneSkinController>();
         if (skinController == null)
@@ -209,7 +209,7 @@ public class DroneController : MonoBehaviour
             StopCoroutine(crashFlashRoutine);
         }
 
-        crashFlashRoutine = StartCoroutine(CrashFlashRoutine());
+        crashFlashRoutine = StartCoroutine(crashFlash.Run(crashTint, crashFlashDuration));
         gameController?.EndGame();
     }
 
@@ -273,30 +273,7 @@ public class DroneController : MonoBehaviour
     /// <summary>Elige el sonido según la dirección y avisa del turbo.</summary>
     private void HandleMovementSounds(float horizontalInput, float verticalInput)
     {
-        float movementIntensity = Mathf.Clamp01(new Vector2(horizontalInput, verticalInput).magnitude);
-
-        if (horizontalInput < -0.1f)
-        {
-            movementSoundController?.PlaySound(movementSoundController.LeftSound);
-        }
-        else if (horizontalInput > 0.1f)
-        {
-            movementSoundController?.PlaySound(movementSoundController.RightSound);
-        }
-        else if (verticalInput > 0.1f)
-        {
-            movementSoundController?.PlaySound(movementSoundController.UpSound);
-        }
-        else if (verticalInput < -0.1f)
-        {
-            movementSoundController?.PlaySound(movementSoundController.DownSound);
-        }
-        else
-        {
-            movementSoundController?.StopMovementSounds();
-        }
-
-        movementSoundController?.SetMovementState(movementIntensity, TurboActive);
+        movementSoundController?.SetInput(new Vector2(horizontalInput, verticalInput), TurboActive);
         spaceSoundController?.SetBoostActive(TurboActive);
     }
 
@@ -308,32 +285,5 @@ public class DroneController : MonoBehaviour
         rb.angularVelocity = Vector3.zero;
         movementSoundController?.StopMovementSounds();
         spaceSoundController?.StopSpaceSound();
-    }
-
-    /// <summary>Tiñe el dron un momento y recupera sus colores.</summary>
-    private IEnumerator CrashFlashRoutine()
-    {
-        Color[] originalColors = new Color[droneRenderers.Length];
-
-        for (int i = 0; i < droneRenderers.Length; i++)
-        {
-            if (droneRenderers[i] != null && droneRenderers[i].material.HasProperty("_Color"))
-            {
-                originalColors[i] = droneRenderers[i].material.color;
-                droneRenderers[i].material.color = crashTint;
-            }
-        }
-
-        yield return new WaitForSecondsRealtime(crashFlashDuration);
-
-        for (int i = 0; i < droneRenderers.Length; i++)
-        {
-            if (droneRenderers[i] != null && droneRenderers[i].material.HasProperty("_Color"))
-            {
-                droneRenderers[i].material.color = originalColors[i];
-            }
-        }
-
-        crashFlashRoutine = null;
     }
 }

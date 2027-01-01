@@ -8,63 +8,61 @@ using UnityEngine.UI;
 public class MainMenu : MonoBehaviour
 {
     [Tooltip("Desplegable de dificultad. Sin él no se puede empezar.")]
-    public Dropdown difficultyDropdown;
+    [SerializeField] private Dropdown difficultyDropdown;
 
     [Tooltip("Desplegable de modo. Sus opciones se rellenan al empezar.")]
-    public Dropdown modeDropdown;
+    [SerializeField] private Dropdown modeDropdown;
 
     [Tooltip("Panel del menú, que aparece con un fundido.")]
-    public GameObject startMenu;
+    [SerializeField] private GameObject startMenu;
 
     [Tooltip("Texto del tipo de control elegido.")]
-    public Text controlStatusText;
+    [SerializeField] private Text controlStatusText;
 
     [Tooltip("Texto del récord. Se oculta en el tutorial.")]
-    public Text bestScoreText;
+    [SerializeField] private Text bestScoreText;
 
     [Tooltip("Texto del modo elegido.")]
-    public Text modePreviewText;
+    [SerializeField] private Text modePreviewText;
 
     [Tooltip("Imagen a pantalla completa usada para el fundido de entrada.")]
-    public Image transitionOverlay;
+    [SerializeField] private Image transitionOverlay;
 
     [Tooltip("Segundos del fundido de salida.")]
-    public float transitionDuration = 0.35f;
+    [SerializeField] private float transitionDuration = 0.35f;
 
     [Tooltip("Segundos que tarda el menú en aparecer.")]
-    public float menuIntroDuration = 0.55f;
+    [SerializeField] private float menuIntroDuration = 0.55f;
 
     [Tooltip("Cuánto crece y encoge el botón Empezar. 0 lo deja quieto.")]
-    public float startButtonPulseAmount = 0.05f;
+    [SerializeField] private float startButtonPulseAmount = 0.05f;
 
     [Tooltip("Rapidez del latido del botón Empezar.")]
-    public float startButtonPulseSpeed = 2.2f;
+    [SerializeField] private float startButtonPulseSpeed = 2.2f;
 
     [Tooltip("Cuánto suben y bajan los textos de récord, skin y modo.")]
-    public float previewFloatAmount = 4f;
+    [SerializeField] private float previewFloatAmount = 4f;
 
     [Tooltip("Rapidez con la que flotan esos textos.")]
-    public float previewFloatSpeed = 1.8f;
+    [SerializeField] private float previewFloatSpeed = 1.8f;
 
     [Tooltip("Botón Empezar.")]
-    public Button startButton;
+    [SerializeField] private Button startButton;
 
     [Tooltip("Botón para cambiar de control. Solo se ve si hay pantalla táctil o sensor.")]
-    public Button controlButton;
+    [SerializeField] private Button controlButton;
 
     [Tooltip("Botón de la rueda que abre los ajustes. Sin él no hay ventana de ajustes.")]
-    public Button settingsButton;
+    [SerializeField] private Button settingsButton;
 
     [Tooltip("Fondo del menú. La ventana de ajustes copia su color.")]
-    public Image menuBackdrop;
+    [SerializeField] private Image menuBackdrop;
 
     private SettingsPanel settingsPanel;
 
     private FlightControl selectedControl;
     private bool isTransitioning;
-    private Vector3 startButtonBaseScale;
-    private RectTransform[] floatingPreviewRects;
-    private Vector2[] floatingPreviewBasePositions;
+    private MenuAnimations animations;
     private CanvasGroup startMenuCanvasGroup;
     private MenuSkinSelector skinSelector;
 
@@ -131,14 +129,14 @@ public class MainMenu : MonoBehaviour
             controlButton.gameObject.SetActive(RunSettings.TouchAvailable || RunSettings.GyroscopeAvailable);
         }
 
-        CacheFloatingPreviewTexts();
 
         if (startButton != null)
         {
             startButton.onClick.RemoveListener(StartGame);
             startButton.onClick.AddListener(StartGame);
-            startButtonBaseScale = startButton.transform.localScale;
         }
+
+        animations = new MenuAnimations(startButton, bestScoreText, skinSelector.PreviewText, modePreviewText);
 
         ScreenFade.SetAlpha(transitionOverlay, 1f);
         StartCoroutine(IntroRoutine());
@@ -153,8 +151,12 @@ public class MainMenu : MonoBehaviour
             return;
         }
 
-        AnimateStartButton();
-        AnimatePreviewTexts();
+        if (!isTransitioning)
+        {
+            animations.PulseButton(startButtonPulseSpeed, startButtonPulseAmount);
+        }
+
+        animations.FloatTexts(previewFloatSpeed, previewFloatAmount);
     }
 
     /// <summary>Guarda la elección y carga la partida.</summary>
@@ -214,37 +216,6 @@ public class MainMenu : MonoBehaviour
         PlayerPrefs.Save();
         UpdateModePreviewText();
         UpdateBestScoreText();
-    }
-
-    /// <summary>Recuerda la posición de los textos que flotan.</summary>
-    private void CacheFloatingPreviewTexts()
-    {
-        List<RectTransform> rects = new List<RectTransform>();
-
-        AddPreviewRect(rects, bestScoreText);
-        AddPreviewRect(rects, skinSelector.PreviewText);
-        AddPreviewRect(rects, modePreviewText);
-
-        floatingPreviewRects = rects.ToArray();
-        floatingPreviewBasePositions = new Vector2[floatingPreviewRects.Length];
-
-        for (int i = 0; i < floatingPreviewRects.Length; i++)
-        {
-            floatingPreviewBasePositions[i] = floatingPreviewRects[i].anchoredPosition;
-        }
-    }
-
-    /// <summary>Añade un texto a la lista de los que flotan.</summary>
-    private void AddPreviewRect(List<RectTransform> rects, Text textComponent)
-    {
-        if (textComponent != null)
-        {
-            RectTransform rect = textComponent.rectTransform;
-            if (rect != null)
-            {
-                rects.Add(rect);
-            }
-        }
     }
 
     /// <summary>Rellena el desplegable de modos.</summary>
@@ -399,35 +370,4 @@ public class MainMenu : MonoBehaviour
         SceneManager.LoadScene(sceneName);
     }
 
-    /// <summary>Hace latir el botón Empezar.</summary>
-    private void AnimateStartButton()
-    {
-        if (startButton == null || isTransitioning)
-        {
-            return;
-        }
-
-        float pulse = 1f + (Mathf.Sin(Time.unscaledTime * startButtonPulseSpeed) * startButtonPulseAmount);
-        startButton.transform.localScale = startButtonBaseScale * pulse;
-    }
-
-    /// <summary>Hace flotar los textos.</summary>
-    private void AnimatePreviewTexts()
-    {
-        if (floatingPreviewRects == null)
-        {
-            return;
-        }
-
-        for (int i = 0; i < floatingPreviewRects.Length; i++)
-        {
-            if (floatingPreviewRects[i] == null)
-            {
-                continue;
-            }
-
-            float offset = Mathf.Sin((Time.unscaledTime * previewFloatSpeed) + i) * previewFloatAmount;
-            floatingPreviewRects[i].anchoredPosition = floatingPreviewBasePositions[i] + new Vector2(0f, offset);
-        }
-    }
 }

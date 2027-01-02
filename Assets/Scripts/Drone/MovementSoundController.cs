@@ -1,5 +1,6 @@
 using UnityEngine;
 
+/// <summary>Sonido del motor: cambia de clip, volumen y tono según el movimiento.</summary>
 [RequireComponent(typeof(AudioSource))]
 public class MovementSoundController : MonoBehaviour
 {
@@ -7,18 +8,35 @@ public class MovementSoundController : MonoBehaviour
     private AudioClip currentClip;
     private float targetVolume;
     private float targetPitch = 1f;
-    private bool pausedWithGame;
+    private readonly GamePauseAudio gamePause = new GamePauseAudio();
 
-    public AudioClip aSound;
-    public AudioClip sSound;
-    public AudioClip wSound;
-    public AudioClip dSound;
-    public float idleVolume = 0.05f;
-    public float maxVolume = 0.65f;
-    public float idlePitch = 0.9f;
-    public float maxPitch = 1.2f;
-    public float responseSpeed = 8f;
+    [Header("Clips")]
+    [Tooltip("Motor al moverse a la izquierda.")]
+    [SerializeField] private AudioClip aSound;
+    [Tooltip("Motor al bajar.")]
+    [SerializeField] private AudioClip sSound;
+    [Tooltip("Motor al subir.")]
+    [SerializeField] private AudioClip wSound;
+    [Tooltip("Motor al moverse a la derecha.")]
+    [SerializeField] private AudioClip dSound;
+    [Header("Volumen y tono")]
+    [Tooltip("Volumen mínimo mientras suena, antes de aplicar el ajuste de motores.")]
+    [Range(0f, 1f)]
+    [SerializeField] private float idleVolume = 0.05f;
+    [Tooltip("Volumen a máxima velocidad, antes de aplicar el ajuste de motores.")]
+    [Range(0f, 1f)]
+    [SerializeField] private float maxVolume = 0.65f;
+    [Tooltip("Tono en reposo.")]
+    [Min(0.01f)]
+    [SerializeField] private float idlePitch = 0.9f;
+    [Tooltip("Tono a máxima velocidad; el turbo lo sube un poco más.")]
+    [Min(0.01f)]
+    [SerializeField] private float maxPitch = 1.2f;
+    [Tooltip("Rapidez con la que cambian volumen y tono.")]
+    [Min(0f)]
+    [SerializeField] private float responseSpeed = 8f;
 
+    /// <summary>Aplica el volumen de motores y prepara la fuente de audio.</summary>
     void Start()
     {
         idleVolume *= GameAudioSettings.Motors;
@@ -30,6 +48,7 @@ public class MovementSoundController : MonoBehaviour
         audioSource.pitch = idlePitch;
     }
 
+    /// <summary>Suaviza volumen y tono, y pausa el sonido con el juego parado.</summary>
     void Update()
     {
         if (audioSource == null)
@@ -37,22 +56,9 @@ public class MovementSoundController : MonoBehaviour
             return;
         }
 
-        // Con el juego parado (pausa o Game Over) el sonido se pausa: en bucle seguiría sonando.
-        if (Time.timeScale == 0f)
+        if (gamePause.Hold(audioSource))
         {
-            if (audioSource.isPlaying)
-            {
-                audioSource.Pause();
-                pausedWithGame = true;
-            }
-
             return;
-        }
-
-        if (pausedWithGame)
-        {
-            audioSource.UnPause();
-            pausedWithGame = false;
         }
 
         audioSource.volume = Mathf.Lerp(audioSource.volume, targetVolume, responseSpeed * Time.deltaTime);
@@ -65,7 +71,37 @@ public class MovementSoundController : MonoBehaviour
         }
     }
 
-    public void PlaySound(AudioClip clip)
+    /// <summary>Elige el clip según la dirección y ajusta volumen y tono.</summary>
+    /// <param name="input">Dirección pedida por el jugador.</param>
+    /// <param name="boosting">Indica si va con turbo.</param>
+    public void SetInput(Vector2 input, bool boosting)
+    {
+        if (input.x < -0.1f)
+        {
+            PlaySound(aSound);
+        }
+        else if (input.x > 0.1f)
+        {
+            PlaySound(dSound);
+        }
+        else if (input.y > 0.1f)
+        {
+            PlaySound(wSound);
+        }
+        else if (input.y < -0.1f)
+        {
+            PlaySound(sSound);
+        }
+        else
+        {
+            StopMovementSounds();
+        }
+
+        SetMovementState(input.magnitude, boosting);
+    }
+
+    /// <summary>Reproduce en bucle el clip de una dirección.</summary>
+    private void PlaySound(AudioClip clip)
     {
         if (clip == null || audioSource == null || Time.timeScale == 0f || maxVolume == 0f)
         {
@@ -84,13 +120,15 @@ public class MovementSoundController : MonoBehaviour
         }
     }
 
-    public void SetMovementState(float intensity, bool boosting)
+    /// <summary>Fija el volumen y el tono objetivo.</summary>
+    private void SetMovementState(float intensity, bool boosting)
     {
         intensity = Mathf.Clamp01(intensity);
         targetVolume = Mathf.Lerp(idleVolume, maxVolume, intensity);
         targetPitch = Mathf.Lerp(idlePitch, maxPitch + (boosting ? 0.08f : 0f), intensity);
     }
 
+    /// <summary>Baja el volumen hasta parar.</summary>
     public void StopMovementSounds()
     {
         targetVolume = 0f;

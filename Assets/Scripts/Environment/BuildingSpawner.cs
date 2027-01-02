@@ -1,42 +1,83 @@
 using System.Collections.Generic;
 using UnityEngine;
 
+/// <summary>Genera los obstáculos laterales (edificios, árboles o montañas) por delante del dron y los reutiliza.</summary>
 public class BuildingSpawner : MonoBehaviour
 {
-    public GameObject buildingPrefab;
-    public Transform drone;
+    [Header("Referencias")]
+    [Tooltip("Cubo base de cada obstáculo lateral.")]
+    [SerializeField] private GameObject buildingPrefab;
+    [Tooltip("Dron del jugador.")]
+    [SerializeField] private Transform drone;
+    [Header("Distancias")]
     [Tooltip("Distancia por delante del dron hasta la que se construye la ciudad. La niebla oculta lo que aparece tan lejos.")]
-    public float visibleDistance = 260f;
+    [Min(0f)]
+    [SerializeField] private float visibleDistance = 260f;
     [Tooltip("Cuánto debe quedar por detrás del dron un edificio, y también su sombra, para retirarlo. La cámara va a unas 7 unidades.")]
-    public float removeBehindDistance = 10f;
+    [Min(0f)]
+    [SerializeField] private float removeBehindDistance = 10f;
     [Tooltip("Distancia por delante del dron a la que empiezan los primeros edificios.")]
-    public float firstBuildingDistance = 20f;
+    [Min(0f)]
+    [SerializeField] private float firstBuildingDistance = 20f;
     [Tooltip("Hueco medio entre dos edificios del mismo lado al empezar la partida.")]
-    public float startGap = 20f;
+    [Min(0f)]
+    [SerializeField] private float startGap = 20f;
     [Tooltip("Hueco medio al alcanzar la dificultad máxima.")]
-    public float minGap = 8f;
-    public float buildingSpeed = 5f;
-    public float maxBuildingSpeed = 12f;
-    public float minHeight = 10f;
-    public float maxHeight = 30f;
-    public float minWidth = 5f;
-    public float maxWidth = 15f;
-    public float areaWidth = 50f;
-    public float centralSafeWidth = 24f;
-    public float safeLaneMargin = 8f;
-    public float difficultyRampDuration = 120f;
-    public int poolSize = 10;
-    public bool stylizeBuildings = true;
-    public Color[] buildingPalette =
+    [Min(0f)]
+    [SerializeField] private float minGap = 8f;
+    [Header("Velocidad")]
+    [Tooltip("Velocidad a la que se acercan al empezar, antes de dificultad y modo.")]
+    [Min(0f)]
+    [SerializeField] private float buildingSpeed = 5f;
+    [Tooltip("Velocidad al alcanzar la dificultad máxima.")]
+    [Min(0f)]
+    [SerializeField] private float maxBuildingSpeed = 12f;
+    [Header("Tamaño y paso central")]
+    [Tooltip("Altura mínima de un edificio.")]
+    [Min(1f)]
+    [SerializeField] private float minHeight = 10f;
+    [Tooltip("Altura máxima de un edificio.")]
+    [Min(1f)]
+    [SerializeField] private float maxHeight = 30f;
+    [Tooltip("Ancho mínimo.")]
+    [Min(1f)]
+    [SerializeField] private float minWidth = 5f;
+    [Tooltip("Ancho máximo.")]
+    [Min(1f)]
+    [SerializeField] private float maxWidth = 15f;
+    [Tooltip("Anchura total de la franja donde salen edificios.")]
+    [Min(0f)]
+    [SerializeField] private float areaWidth = 50f;
+    [Tooltip("Paso central libre de edificios.")]
+    [Min(0f)]
+    [SerializeField] private float centralSafeWidth = 24f;
+    [Tooltip("Margen extra entre el paso central y cada edificio.")]
+    [Min(0f)]
+    [SerializeField] private float safeLaneMargin = 8f;
+    [Header("Dificultad y reserva")]
+    [Tooltip("Segundos hasta la dificultad máxima.")]
+    [Min(1f)]
+    [SerializeField] private float difficultyRampDuration = 120f;
+    [Tooltip("Edificios creados al empezar.")]
+    [Min(0)]
+    [SerializeField] private int poolSize = 10;
+    [Header("Fachadas")]
+    [Tooltip("Márcalo para pintar fachadas con ventanas.")]
+    [SerializeField] private bool stylizeBuildings = true;
+    [Tooltip("Colores de las fachadas.")]
+    [SerializeField] private Color[] buildingPalette =
     {
         new Color(0.28f, 0.36f, 0.44f, 1f),
         new Color(0.38f, 0.43f, 0.48f, 1f),
         new Color(0.30f, 0.39f, 0.48f, 1f),
         new Color(0.44f, 0.40f, 0.36f, 1f)
     };
-    public Color windowColor = new Color(0.82f, 0.92f, 1f, 1f);
-    public Color warmWindowColor = new Color(1f, 0.78f, 0.45f, 1f);
+    [Tooltip("Color de las ventanas encendidas frías.")]
+    [SerializeField] private Color windowColor = new Color(0.82f, 0.92f, 1f, 1f);
+    [Tooltip("Color de las ventanas encendidas cálidas.")]
+    [SerializeField] private Color warmWindowColor = new Color(1f, 0.78f, 0.45f, 1f);
 
+    /// <summary>Metros que han avanzado los obstáculos.</summary>
     public float TravelDistance { get; private set; }
 
     private GameController gameController;
@@ -50,11 +91,10 @@ public class BuildingSpawner : MonoBehaviour
     private float gapMultiplier = 1f;
     private readonly Transform[] lastBuilding = new Transform[2]; // Izquierda y derecha
     private float currentBuildingSpeed;
-    private float difficultyMultiplier = 1f;
     private FlightMode selectedGameMode;
-    private Material[] buildingMaterials;
-    private MaterialPropertyBlock facadeProperties;
+    private BuildingFacades facades;
 
+    /// <summary>Aplica dificultad y modo, prepara los edificios y llena la ciudad.</summary>
     void Start()
     {
         selectedGameMode = RunSettings.Mode;
@@ -69,11 +109,12 @@ public class BuildingSpawner : MonoBehaviour
         ApplyGameModeTuning();
         currentGap = startGap * gapMultiplier;
         currentBuildingSpeed = buildingSpeed;
-        CreateBuildingMaterials();
+        CreateFacades();
         InitializeBuildingPool();
         FillCity();
     }
 
+    /// <summary>Acelera con el tiempo, mueve los edificios y repone los que faltan.</summary>
     void Update()
     {
         if (drone == null || buildingPrefab == null || Time.timeScale == 0f)
@@ -90,6 +131,7 @@ public class BuildingSpawner : MonoBehaviour
         FillCity();
     }
 
+    /// <summary>Al cambiar de zona, transforma los obstáculos que aún están lejos.</summary>
     void LateUpdate()
     {
         if (gameController == null || drone == null || buildingPrefab == null || gameController.Region == region)
@@ -110,60 +152,34 @@ public class BuildingSpawner : MonoBehaviour
         }
     }
 
+    /// <summary>Libera la geometría del escenario.</summary>
     private void OnDestroy()
     {
         scenery?.Dispose();
     }
 
+    /// <summary>Ajusta huecos, velocidad y paso central según la dificultad.</summary>
     void SetDifficulty(int difficultyIndex)
     {
-        switch (difficultyIndex)
-        {
-            case 0:
-                difficultyMultiplier = 0.85f;
-                break;
-            case 1:
-                difficultyMultiplier = 1f;
-                break;
-            case 2:
-                difficultyMultiplier = 1.15f;
-                break;
-            case 3:
-                difficultyMultiplier = 1.3f;
-                break;
-        }
+        float difficultyMultiplier = DifficultySettings.Current.GetLevel(difficultyIndex).buildings;
 
         gapMultiplier = 1f / difficultyMultiplier;
         buildingSpeed *= difficultyMultiplier;
         maxBuildingSpeed *= difficultyMultiplier;
-        centralSafeWidth = Mathf.Max(24f, centralSafeWidth / difficultyMultiplier);
+        centralSafeWidth = Mathf.Max(DifficultySettings.Current.MinSafeWidth, centralSafeWidth / difficultyMultiplier);
     }
 
+    /// <summary>Ajusta los mismos valores según el modo.</summary>
     void ApplyGameModeTuning()
     {
-        switch (selectedGameMode)
-        {
-            case FlightMode.Zen:
-                gapMultiplier *= 1.35f;
-                buildingSpeed *= 0.8f;
-                maxBuildingSpeed *= 0.85f;
-                centralSafeWidth *= 1.35f;
-                break;
-            case FlightMode.Rush:
-                gapMultiplier *= 0.85f;
-                buildingSpeed *= 1.15f;
-                maxBuildingSpeed *= 1.2f;
-                centralSafeWidth = Mathf.Max(22f, centralSafeWidth * 0.9f);
-                break;
-            case FlightMode.Pursuit:
-                gapMultiplier *= 1.1f;
-                buildingSpeed *= 1.05f;
-                maxBuildingSpeed *= 1.1f;
-                centralSafeWidth = Mathf.Max(26f, centralSafeWidth * 1.15f);
-                break;
-        }
+        DifficultySettings.Mode tuning = DifficultySettings.Current.GetMode(selectedGameMode);
+        gapMultiplier *= tuning.buildingGap;
+        buildingSpeed *= tuning.buildingSpeed;
+        maxBuildingSpeed *= tuning.buildingMaxSpeed;
+        centralSafeWidth = Mathf.Max(tuning.minSafeWidth, centralSafeWidth * tuning.safeWidth);
     }
 
+    /// <summary>Crea los edificios que se reutilizarán.</summary>
     void InitializeBuildingPool()
     {
         for (int i = 0; i < poolSize; i++)
@@ -174,7 +190,7 @@ public class BuildingSpawner : MonoBehaviour
         }
     }
 
-    // Añade edificios de uno en uno, detrás del último de cada lado, así que nunca se solapan.
+    /// <summary>Añade edificios de uno en uno, detrás del último de cada lado, así que nunca se solapan.</summary>
     void FillCity()
     {
         if (drone == null || buildingPrefab == null)
@@ -201,6 +217,7 @@ public class BuildingSpawner : MonoBehaviour
         }
     }
 
+    /// <summary>Saca un edificio de un lado a partir de un borde.</summary>
     void SpawnBuildingAfter(int side, float previousEdge)
     {
         GameObject building = buildingPool.Count > 0 ? buildingPool.Dequeue() : Instantiate(buildingPrefab);
@@ -213,6 +230,7 @@ public class BuildingSpawner : MonoBehaviour
         lastBuilding[side] = building.transform;
     }
 
+    /// <summary>Coloca un edificio con altura al azar y su colisionador.</summary>
     void SpawnSingleBuilding(GameObject building, float xPosition, float zPosition, float width)
     {
         float height = Random.Range(minHeight, maxHeight);
@@ -237,15 +255,17 @@ public class BuildingSpawner : MonoBehaviour
         }
     }
 
+    /// <summary>Aplica el aspecto de la zona actual.</summary>
     private void StyleObstacle(GameObject item, float height, float width)
     {
         scenery?.Apply(item, region, width, height);
         if (region == FlightRegion.City)
         {
-            ApplyBuildingStyle(item, height, width);
+            facades?.Apply(item, height, width);
         }
     }
 
+    /// <summary>Acerca los edificios y retira los que ya no se ven.</summary>
     void MoveBuildings()
     {
         float advance = currentBuildingSpeed * Time.deltaTime;
@@ -269,7 +289,7 @@ public class BuildingSpawner : MonoBehaviour
         }
     }
 
-    // Cuánto avanza la sombra hacia delante por cada unidad de altura, según la luz principal.
+    /// <summary>Cuánto avanza la sombra hacia delante por cada unidad de altura, según la luz principal.</summary>
     private float GetForwardShadowPerMeter()
     {
         Light sun = RenderSettings.sun;
@@ -282,12 +302,14 @@ public class BuildingSpawner : MonoBehaviour
         return direction.y < -0.1f ? Mathf.Max(0f, direction.z / -direction.y) : 1.5f;
     }
 
+    /// <summary>Desactiva un edificio y lo guarda.</summary>
     void ReturnBuildingToPool(GameObject building)
     {
         building.SetActive(false);
         buildingPool.Enqueue(building);
     }
 
+    /// <summary>Posición lateral al azar que respeta el paso central.</summary>
     float GetSpawnX(float buildingWidth, int side)
     {
         float halfWidth = areaWidth * 0.5f;
@@ -298,103 +320,12 @@ public class BuildingSpawner : MonoBehaviour
         return side == 0 ? -distanceFromCenter : distanceFromCenter;
     }
 
-    private void CreateBuildingMaterials()
+    /// <summary>Prepara las fachadas, si están activadas y hay colores.</summary>
+    private void CreateFacades()
     {
-        if (!stylizeBuildings || buildingPalette == null || buildingPalette.Length == 0)
+        if (stylizeBuildings && buildingPalette != null && buildingPalette.Length > 0)
         {
-            return;
+            facades = new BuildingFacades(buildingPalette, windowColor, warmWindowColor);
         }
-
-        buildingMaterials = new Material[buildingPalette.Length];
-        Shader shader = FindLitShader();
-
-        for (int i = 0; i < buildingPalette.Length; i++)
-        {
-            Material material = new Material(shader);
-            material.name = "Runtime_Building_Facade_" + i;
-            material.color = buildingPalette[i];
-            material.mainTexture = CreateFacadeTexture(buildingPalette[i], i);
-            material.mainTextureScale = new Vector2(1f, 2f);
-            buildingMaterials[i] = material;
-        }
-    }
-
-    private void ApplyBuildingStyle(GameObject building, float height, float width)
-    {
-        if (!stylizeBuildings)
-        {
-            return;
-        }
-
-        Renderer renderer = building.GetComponentInChildren<Renderer>();
-        if (renderer == null)
-        {
-            return;
-        }
-
-        if (buildingMaterials == null || buildingMaterials.Length == 0)
-        {
-            CreateBuildingMaterials();
-        }
-
-        if (buildingMaterials != null && buildingMaterials.Length > 0)
-        {
-            int materialIndex = Mathf.Abs(Mathf.RoundToInt((building.transform.position.x * 3f) + (building.transform.position.z * 0.1f))) % buildingMaterials.Length;
-            renderer.sharedMaterial = buildingMaterials[materialIndex];
-
-            // La escala de la textura va por edificio sin clonar el material (renderer.material crea una copia cada vez).
-            Vector4 textureScale = new Vector4(Mathf.Max(1f, width * 0.12f), Mathf.Max(1f, height * 0.18f), 0f, 0f);
-            facadeProperties ??= new MaterialPropertyBlock();
-            facadeProperties.SetVector("_BaseMap_ST", textureScale); // URP
-            facadeProperties.SetVector("_MainTex_ST", textureScale); // Shader Standard
-            renderer.SetPropertyBlock(facadeProperties);
-        }
-    }
-
-    private Texture2D CreateFacadeTexture(Color baseColor, int seed)
-    {
-        const int size = 128;
-        Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, true);
-        texture.wrapMode = TextureWrapMode.Repeat;
-        texture.filterMode = FilterMode.Point;
-
-        for (int y = 0; y < size; y++)
-        {
-            for (int x = 0; x < size; x++)
-            {
-                bool frame = x % 16 == 0 || y % 18 == 0;
-                bool window = x % 16 > 4 && x % 16 < 12 && y % 18 > 5 && y % 18 < 13;
-                float facadeNoise = Mathf.PerlinNoise((x + seed * 17) * 0.06f, (y + seed * 31) * 0.06f) * 0.12f;
-                Color color = Color.Lerp(baseColor * 0.85f, baseColor * 1.15f, facadeNoise);
-
-                if (frame)
-                {
-                    color = Color.Lerp(color, Color.black, 0.18f);
-                }
-                else if (window)
-                {
-                    bool warm = ((x / 16) + (y / 18) + seed) % 5 == 0;
-                    bool lit = ((x / 16) * 7 + (y / 18) * 3 + seed) % 4 != 0;
-                    color = lit ? Color.Lerp(color, warm ? warmWindowColor : windowColor, 0.72f) : Color.Lerp(color, Color.black, 0.25f);
-                }
-
-                texture.SetPixel(x, y, color);
-            }
-        }
-
-        texture.Apply();
-        return texture;
-    }
-
-    private Shader FindLitShader()
-    {
-        Shader shader = Shader.Find("Universal Render Pipeline/Lit");
-        if (shader != null)
-        {
-            return shader;
-        }
-
-        shader = Shader.Find("Standard");
-        return shader != null ? shader : Shader.Find("Sprites/Default");
     }
 }

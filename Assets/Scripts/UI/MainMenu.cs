@@ -4,49 +4,89 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
+/// <summary>Menú principal: dificultad, modo, control y arranque de la partida.</summary>
 public class MainMenu : MonoBehaviour
 {
-    private const string SkinKey = "SelectedSkin";
+    [Header("Selectores y textos")]
+    [Tooltip("Desplegable de dificultad. Sin él no se puede empezar.")]
+    [SerializeField] private Dropdown difficultyDropdown;
 
-    private static readonly List<string> SkinNames = new List<string>
-    {
-        "Clásico",
-        "Naranja",
-        "Verde",
-        "Azul",
-        "Negro",
-        "Blanco y Negro"
-    };
+    [Tooltip("Desplegable de modo. Sus opciones se rellenan al empezar.")]
+    [SerializeField] private Dropdown modeDropdown;
 
-    public Dropdown difficultyDropdown;
-    public Dropdown skinDropdown;
-    public Dropdown modeDropdown;
-    public GameObject startMenu;
-    public Text controlStatusText;
-    public Text bestScoreText;
-    public Text skinPreviewText;
-    public Text modePreviewText;
-    public Image transitionOverlay;
-    public float transitionDuration = 0.35f;
-    public float menuIntroDuration = 0.55f;
-    public float startButtonPulseAmount = 0.05f;
-    public float startButtonPulseSpeed = 2.2f;
-    public float previewFloatAmount = 4f;
-    public float previewFloatSpeed = 1.8f;
-    public Button startButton;
-    public Button controlButton;
-    public Button settingsButton;
-    public Image menuBackdrop;
+    [Tooltip("Panel del menú, que aparece con un fundido.")]
+    [SerializeField] private GameObject startMenu;
+
+    [Tooltip("Texto del tipo de control elegido.")]
+    [SerializeField] private Text controlStatusText;
+
+    [Tooltip("Texto del récord. Se oculta en el tutorial.")]
+    [SerializeField] private Text bestScoreText;
+
+    [Tooltip("Texto del modo elegido.")]
+    [SerializeField] private Text modePreviewText;
+
+    [Header("Transición y animación")]
+    [Tooltip("Imagen a pantalla completa usada para el fundido de entrada.")]
+    [SerializeField] private Image transitionOverlay;
+
+    [Tooltip("Segundos que tarda el menú en aparecer.")]
+    [Min(0.01f)]
+    [SerializeField] private float menuIntroDuration = 0.55f;
+
+    [Tooltip("Cuánto crece y encoge el botón Empezar. 0 lo deja quieto.")]
+    [Min(0f)]
+    [SerializeField] private float startButtonPulseAmount = 0.05f;
+
+    [Tooltip("Rapidez del latido del botón Empezar.")]
+    [Min(0f)]
+    [SerializeField] private float startButtonPulseSpeed = 2.2f;
+
+    [Tooltip("Cuánto suben y bajan los textos de récord, skin y modo.")]
+    [Min(0f)]
+    [SerializeField] private float previewFloatAmount = 4f;
+
+    [Tooltip("Rapidez con la que flotan esos textos.")]
+    [Min(0f)]
+    [SerializeField] private float previewFloatSpeed = 1.8f;
+
+    [Header("Botones y fondo")]
+    [Tooltip("Botón Empezar.")]
+    [SerializeField] private Button startButton;
+
+    [Tooltip("Botón para cambiar de control. Solo se ve si hay pantalla táctil o sensor.")]
+    [SerializeField] private Button controlButton;
+
+    [Tooltip("Botón de la rueda que abre los ajustes. Sin él no hay ventana de ajustes.")]
+    [SerializeField] private Button settingsButton;
+
+    [Tooltip("Fondo del menú. La ventana de ajustes copia su color.")]
+    [SerializeField] private Image menuBackdrop;
 
     private SettingsPanel settingsPanel;
 
     private FlightControl selectedControl;
     private bool isTransitioning;
-    private Vector3 startButtonBaseScale;
-    private RectTransform[] floatingPreviewRects;
-    private Vector2[] floatingPreviewBasePositions;
+    private MenuAnimations animations;
     private CanvasGroup startMenuCanvasGroup;
+    private MenuSkinSelector skinSelector;
 
+    /// <summary>Panel del menú.</summary>
+    public GameObject StartMenu => startMenu;
+
+    /// <summary>Texto del control elegido.</summary>
+    public Text ControlStatusText => controlStatusText;
+
+    /// <summary>Botón Empezar.</summary>
+    public Button StartButton => startButton;
+
+    /// <summary>Botón de ajustes.</summary>
+    public Button SettingsButton => settingsButton;
+
+    /// <summary>Fondo del menú.</summary>
+    public Image MenuBackdrop => menuBackdrop;
+
+    /// <summary>Carga lo guardado, conecta los controles y hace aparecer el menú.</summary>
     void Start()
     {
         EnvironmentStyler environment = FindAnyObjectByType<EnvironmentStyler>();
@@ -66,15 +106,18 @@ public class MainMenu : MonoBehaviour
             difficultyDropdown.onValueChanged.AddListener(OnDifficultyChanged);
         }
 
-        SetupSkinDropdown();
+        if (!TryGetComponent(out skinSelector))
+        {
+            skinSelector = gameObject.AddComponent<MenuSkinSelector>();
+        }
+
+        skinSelector.Initialize();
         SetupModeDropdown();
         GameAudioSettings.Apply();
 
         selectedControl = RunSettings.Control;
         UpdateControlStatusText();
         UpdateBestScoreText();
-        UpdateSkinPreviewText();
-        ApplySelectedSkinPreview();
         UpdateModePreviewText();
 
         SetupMenuCanvasGroup();
@@ -91,19 +134,19 @@ public class MainMenu : MonoBehaviour
             controlButton.gameObject.SetActive(RunSettings.TouchAvailable || RunSettings.GyroscopeAvailable);
         }
 
-        CacheFloatingPreviewTexts();
-
         if (startButton != null)
         {
             startButton.onClick.RemoveListener(StartGame);
             startButton.onClick.AddListener(StartGame);
-            startButtonBaseScale = startButton.transform.localScale;
         }
 
-        SetOverlayAlpha(1f);
+        animations = new MenuAnimations(startButton, bestScoreText, skinSelector.PreviewText, modePreviewText);
+
+        ScreenFade.SetAlpha(transitionOverlay, 1f);
         StartCoroutine(IntroRoutine());
     }
 
+    /// <summary>Atiende el teclado de los ajustes o anima el menú.</summary>
     void Update()
     {
         if (settingsPanel != null && settingsPanel.IsOpen)
@@ -112,10 +155,15 @@ public class MainMenu : MonoBehaviour
             return;
         }
 
-        AnimateStartButton();
-        AnimatePreviewTexts();
+        if (!isTransitioning)
+        {
+            animations.PulseButton(startButtonPulseSpeed, startButtonPulseAmount);
+        }
+
+        animations.FloatTexts(previewFloatSpeed, previewFloatAmount);
     }
 
+    /// <summary>Guarda la elección y carga la partida.</summary>
     public void StartGame()
     {
         if (isTransitioning)
@@ -130,19 +178,22 @@ public class MainMenu : MonoBehaviour
         }
 
         int difficultyIndex = difficultyDropdown.value;
-        int selectedSkin = skinDropdown != null ? skinDropdown.value : PlayerPrefs.GetInt(SkinKey, 0);
+        int selectedSkin = skinSelector.SelectedSkin;
         RunSettings.SelectDifficulty(difficultyIndex);
         RunSettings.SelectControl(selectedControl);
         RunSettings.SelectMode(SelectedMode);
-        PlayerPrefs.SetInt(SkinKey, selectedSkin);
+        RunSettings.SelectSkin(selectedSkin);
         PlayerPrefs.Save();
 
         isTransitioning = true;
         SceneManager.LoadScene("GameScene");
     }
 
+    /// <summary>Pasa al siguiente control disponible en este dispositivo.</summary>
     public void ToggleControlMode() => CycleControl(1);
 
+    /// <summary>Cambia de control saltando los que no existen en este dispositivo y lo guarda.</summary>
+    /// <param name="direction">1 avanza y -1 retrocede.</param>
     internal void CycleControl(int direction)
     {
         do
@@ -157,19 +208,7 @@ public class MainMenu : MonoBehaviour
         UpdateControlStatusText();
     }
 
-    public void OnSkinChanged()
-    {
-        if (skinDropdown == null)
-        {
-            return;
-        }
-
-        PlayerPrefs.SetInt(SkinKey, skinDropdown.value);
-        PlayerPrefs.Save();
-        UpdateSkinPreviewText();
-        ApplySelectedSkinPreview();
-    }
-
+    /// <summary>Guarda el modo y actualiza su texto y el récord.</summary>
     public void OnModeChanged()
     {
         if (modeDropdown == null)
@@ -183,55 +222,7 @@ public class MainMenu : MonoBehaviour
         UpdateBestScoreText();
     }
 
-    private void CacheFloatingPreviewTexts()
-    {
-        List<RectTransform> rects = new List<RectTransform>();
-
-        AddPreviewRect(rects, bestScoreText);
-        AddPreviewRect(rects, skinPreviewText);
-        AddPreviewRect(rects, modePreviewText);
-
-        floatingPreviewRects = rects.ToArray();
-        floatingPreviewBasePositions = new Vector2[floatingPreviewRects.Length];
-
-        for (int i = 0; i < floatingPreviewRects.Length; i++)
-        {
-            floatingPreviewBasePositions[i] = floatingPreviewRects[i].anchoredPosition;
-        }
-    }
-
-    private void AddPreviewRect(List<RectTransform> rects, Text textComponent)
-    {
-        if (textComponent != null)
-        {
-            RectTransform rect = textComponent.rectTransform;
-            if (rect != null)
-            {
-                rects.Add(rect);
-            }
-        }
-    }
-
-    private void SetupSkinDropdown()
-    {
-        if (skinDropdown == null)
-        {
-            return;
-        }
-
-        int selectedSkin = Mathf.Clamp(PlayerPrefs.GetInt(SkinKey, 0), 0, SkinNames.Count - 1);
-
-        if (skinDropdown.options.Count != SkinNames.Count)
-        {
-            skinDropdown.ClearOptions();
-            skinDropdown.AddOptions(SkinNames);
-        }
-
-        skinDropdown.onValueChanged.RemoveListener(OnSkinDropdownValueChanged);
-        skinDropdown.SetValueWithoutNotify(selectedSkin);
-        skinDropdown.onValueChanged.AddListener(OnSkinDropdownValueChanged);
-    }
-
+    /// <summary>Rellena el desplegable de modos.</summary>
     private void SetupModeDropdown()
     {
         if (modeDropdown == null)
@@ -247,6 +238,7 @@ public class MainMenu : MonoBehaviour
         modeDropdown.onValueChanged.AddListener(OnModeDropdownValueChanged);
     }
 
+    /// <summary>Prepara el panel para el fundido.</summary>
     private void SetupMenuCanvasGroup()
     {
         if (startMenu == null)
@@ -265,6 +257,7 @@ public class MainMenu : MonoBehaviour
         startMenuCanvasGroup.blocksRaycasts = false;
     }
 
+    /// <summary>Muestra el nombre del control elegido.</summary>
     private void UpdateControlStatusText()
     {
         if (controlStatusText == null)
@@ -280,8 +273,10 @@ public class MainMenu : MonoBehaviour
         };
     }
 
+    /// <summary>Modo elegido en el desplegable.</summary>
     private FlightMode SelectedMode => modeDropdown != null ? (FlightMode)modeDropdown.value : RunSettings.Mode;
 
+    /// <summary>Muestra el récord del modo y dificultad elegidos.</summary>
     private void UpdateBestScoreText()
     {
         bool showRecords = SelectedMode != FlightMode.Tutorial;
@@ -298,37 +293,7 @@ public class MainMenu : MonoBehaviour
         }
     }
 
-    private void UpdateSkinPreviewText()
-    {
-        if (skinPreviewText != null)
-        {
-            int selectedSkin = skinDropdown != null ? skinDropdown.value : PlayerPrefs.GetInt(SkinKey, 0);
-            selectedSkin = Mathf.Clamp(selectedSkin, 0, SkinNames.Count - 1);
-            skinPreviewText.text = "Skin: " + SkinNames[selectedSkin];
-        }
-    }
-
-    private void ApplySelectedSkinPreview()
-    {
-        int selectedSkin = skinDropdown != null ? skinDropdown.value : PlayerPrefs.GetInt(SkinKey, 0);
-        selectedSkin = Mathf.Clamp(selectedSkin, 0, SkinNames.Count - 1);
-
-        DroneSkinController[] skinControllers = FindObjectsByType<DroneSkinController>(FindObjectsInactive.Include);
-        for (int i = 0; i < skinControllers.Length; i++)
-        {
-            if (skinControllers[i] != null)
-            {
-                skinControllers[i].ApplySkin(selectedSkin);
-            }
-        }
-
-        GameObject previewDrone = GameObject.Find("Drone Primary");
-        if (previewDrone != null && previewDrone.GetComponent<DroneSkinController>() == null)
-        {
-            previewDrone.AddComponent<DroneSkinController>().ApplySkin(selectedSkin);
-        }
-    }
-
+    /// <summary>Muestra el modo elegido.</summary>
     private void UpdateModePreviewText()
     {
         if (modePreviewText != null)
@@ -337,22 +302,20 @@ public class MainMenu : MonoBehaviour
         }
     }
 
-    private void OnSkinDropdownValueChanged(int value)
-    {
-        OnSkinChanged();
-    }
-
+    /// <summary>Reacciona al desplegable de modo.</summary>
     private void OnModeDropdownValueChanged(int value)
     {
         OnModeChanged();
     }
 
+    /// <summary>Guarda la dificultad y actualiza el récord.</summary>
     private void OnDifficultyChanged(int value)
     {
         RunSettings.SelectDifficulty(value);
         UpdateBestScoreText();
     }
 
+    /// <summary>Fundido con el que aparece el menú.</summary>
     private IEnumerator IntroRoutine()
     {
         float elapsed = 0f;
@@ -363,7 +326,7 @@ public class MainMenu : MonoBehaviour
             float progress = Mathf.Clamp01(elapsed / menuIntroDuration);
             float eased = Mathf.SmoothStep(0f, 1f, progress);
 
-            SetOverlayAlpha(1f - eased);
+            ScreenFade.SetAlpha(transitionOverlay, 1f - eased);
             if (startMenuCanvasGroup != null)
             {
                 startMenuCanvasGroup.alpha = eased;
@@ -372,84 +335,12 @@ public class MainMenu : MonoBehaviour
             yield return null;
         }
 
-        SetOverlayAlpha(0f);
+        ScreenFade.SetAlpha(transitionOverlay, 0f);
         if (startMenuCanvasGroup != null)
         {
             startMenuCanvasGroup.alpha = 1f;
             startMenuCanvasGroup.interactable = true;
             startMenuCanvasGroup.blocksRaycasts = true;
-        }
-    }
-
-    private IEnumerator LoadSceneWithFade(string sceneName)
-    {
-        isTransitioning = true;
-
-        if (startMenuCanvasGroup != null)
-        {
-            startMenuCanvasGroup.interactable = false;
-            startMenuCanvasGroup.blocksRaycasts = false;
-        }
-
-        float elapsed = 0f;
-        while (elapsed < transitionDuration)
-        {
-            elapsed += Time.unscaledDeltaTime;
-            float progress = Mathf.Clamp01(elapsed / transitionDuration);
-            float eased = Mathf.SmoothStep(0f, 1f, progress);
-
-            if (startMenuCanvasGroup != null)
-            {
-                startMenuCanvasGroup.alpha = 1f - eased;
-            }
-
-            SetOverlayAlpha(eased);
-            yield return null;
-        }
-
-        SceneManager.LoadScene(sceneName);
-    }
-
-    private void SetOverlayAlpha(float alpha)
-    {
-        if (transitionOverlay == null)
-        {
-            return;
-        }
-
-        transitionOverlay.gameObject.SetActive(alpha > 0.001f);
-        Color color = transitionOverlay.color;
-        color.a = alpha;
-        transitionOverlay.color = color;
-    }
-
-    private void AnimateStartButton()
-    {
-        if (startButton == null || isTransitioning)
-        {
-            return;
-        }
-
-        float pulse = 1f + (Mathf.Sin(Time.unscaledTime * startButtonPulseSpeed) * startButtonPulseAmount);
-        startButton.transform.localScale = startButtonBaseScale * pulse;
-    }
-
-    private void AnimatePreviewTexts()
-    {
-        if (floatingPreviewRects == null)
-        {
-            return;
-        }
-
-        for (int i = 0; i < floatingPreviewRects.Length; i++)
-        {
-            if (floatingPreviewRects[i] == null)
-            {
-                continue;
-            }
-
-            float offset = Mathf.Sin((Time.unscaledTime * previewFloatSpeed) + i) * previewFloatAmount;
-            floatingPreviewRects[i].anchoredPosition = floatingPreviewBasePositions[i] + new Vector2(0f, offset);
         }
     }
 }

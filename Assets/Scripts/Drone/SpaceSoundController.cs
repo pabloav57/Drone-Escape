@@ -1,28 +1,42 @@
 using UnityEngine;
 
+/// <summary>Sonido del turbo, que arranca una vez y repite su parte estable.</summary>
 [RequireComponent(typeof(AudioSource))]
 public class SpaceSoundController : MonoBehaviour
 {
     private AudioSource audioSource;
     private float targetVolume;
     private float targetPitch = 1f;
-    private bool pausedWithGame;
+    private readonly GamePauseAudio gamePause = new GamePauseAudio();
 
-    public AudioClip spaceSound;
-    public float activeVolume = 0.55f;
-    public float idlePitch = 0.95f;
-    public float boostPitch = 1.15f;
-    public float responseSpeed = 10f;
+    [Header("Clip")]
+    [Tooltip("Audio del turbo.")]
+    [SerializeField] private AudioClip spaceSound;
+    [Header("Volumen y tono")]
+    [Tooltip("Volumen con el turbo, antes de aplicar el ajuste de motores.")]
+    [Range(0f, 1f)]
+    [SerializeField] private float activeVolume = 0.55f;
+    [Tooltip("Tono al apagarse.")]
+    [Min(0.01f)]
+    [SerializeField] private float idlePitch = 0.95f;
+    [Tooltip("Tono con el turbo.")]
+    [Min(0.01f)]
+    [SerializeField] private float boostPitch = 1.15f;
+    [Tooltip("Rapidez con la que entra y sale el sonido.")]
+    [Min(0f)]
+    [SerializeField] private float responseSpeed = 10f;
+    [Header("Repetición del turbo")]
     [Tooltip("Segundo del audio al que se vuelve al repetir, para que el arranque suene una sola vez.")]
-    [Min(0f)] public float sustainStart = 1.5f;
+    [SerializeField, Min(0f)] private float sustainStart = 1.5f;
     [Tooltip("Duración en segundos de la mezcla que disimula la unión al repetir.")]
-    [Min(0f)] public float loopCrossfade = 0.25f;
+    [SerializeField, Min(0f)] private float loopCrossfade = 0.25f;
 
     private const float LoopTail = 1f;
     private AudioClip turboClip;
     private int loopPeriod;
     private int loopEnd;
 
+    /// <summary>Aplica el volumen de motores y prepara el audio.</summary>
     void Start()
     {
         activeVolume *= GameAudioSettings.Motors;
@@ -34,6 +48,7 @@ public class SpaceSoundController : MonoBehaviour
         turboClip = BuildSustainedClip(spaceSound);
     }
 
+    /// <summary>Libera la copia del audio creada al empezar.</summary>
     void OnDestroy()
     {
         if (turboClip != null && turboClip != spaceSound)
@@ -42,8 +57,7 @@ public class SpaceSoundController : MonoBehaviour
         }
     }
 
-    // Copia del audio a la que se añade, tras el final, el comienzo de la parte estable.
-    // Así se puede retroceder un periodo mientras suena sin que se note el salto.
+    /// <summary>Copia el audio y añade tras el final el comienzo de la parte estable, para retroceder sin que se note.</summary>
     private AudioClip BuildSustainedClip(AudioClip source)
     {
         if (source == null)
@@ -87,6 +101,7 @@ public class SpaceSoundController : MonoBehaviour
         return clip;
     }
 
+    /// <summary>Repite la parte estable, suaviza volumen y tono y pausa con el juego parado.</summary>
     void Update()
     {
         if (audioSource == null)
@@ -94,22 +109,9 @@ public class SpaceSoundController : MonoBehaviour
             return;
         }
 
-        // Con el juego parado (pausa o Game Over) el sonido se pausa: en bucle seguiría sonando.
-        if (Time.timeScale == 0f)
+        if (gamePause.Hold(audioSource))
         {
-            if (audioSource.isPlaying)
-            {
-                audioSource.Pause();
-                pausedWithGame = true;
-            }
-
             return;
-        }
-
-        if (pausedWithGame)
-        {
-            audioSource.UnPause();
-            pausedWithGame = false;
         }
 
         if (loopPeriod > 0 && audioSource.isPlaying && audioSource.timeSamples >= loopEnd)
@@ -126,6 +128,8 @@ public class SpaceSoundController : MonoBehaviour
         }
     }
 
+    /// <summary>Reproduce un clip si no está sonando ya.</summary>
+    /// <param name="clip">Clip que se reproduce en bucle.</param>
     public void PlaySound(AudioClip clip)
     {
         if (clip == null || audioSource == null || Time.timeScale == 0f)
@@ -140,6 +144,8 @@ public class SpaceSoundController : MonoBehaviour
         }
     }
 
+    /// <summary>Enciende o apaga el sonido del turbo.</summary>
+    /// <param name="isActive">Indica si el turbo está activo.</param>
     public void SetBoostActive(bool isActive)
     {
         targetVolume = isActive ? activeVolume : 0f;
@@ -151,6 +157,7 @@ public class SpaceSoundController : MonoBehaviour
         }
     }
 
+    /// <summary>Baja el volumen hasta parar.</summary>
     public void StopSpaceSound()
     {
         targetVolume = 0f;

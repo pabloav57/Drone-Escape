@@ -1,61 +1,104 @@
 using System.Collections;
 using UnityEngine;
-using UnityEngine.InputSystem;
-using UnityEngine.InputSystem.EnhancedTouch;
-using Touch = UnityEngine.InputSystem.EnhancedTouch.Touch;
 
+/// <summary>Vuelo del dron: velocidad, inclinación, sonidos de movimiento y choques.</summary>
 [RequireComponent(typeof(Rigidbody))]
 public class DroneController : MonoBehaviour
 {
-    private const string SkinKey = "SelectedSkin";
+    [Header("Velocidad")]
+    [Tooltip("Velocidad hacia los lados.")]
+    [Min(0f)]
+    [SerializeField] private float lateralSpeed = 5f;
 
-    public float lateralSpeed = 5f;
-    public float verticalSpeed = 5f;
-    public float forwardSpeed = 8f;
+    [Tooltip("Velocidad al subir y bajar.")]
+    [Min(0f)]
+    [SerializeField] private float verticalSpeed = 5f;
+
+    [Tooltip("Velocidad de avance sin turbo. El generador de obstáculos también la usa.")]
+    [Min(0f)]
+    [SerializeField] private float forwardSpeed = 8f;
+
     [Tooltip("Multiplicador de velocidad de avance mientras mantienes pulsado Espacio.")]
-    [Min(1f)] public float turboMultiplier = 1.75f;
+    [Min(1f)]
+    [SerializeField] private float turboMultiplier = 1.75f;
 
-    public float tiltAngle = 30f;
-    public float tiltSmoothness = 8f;
-    public float movementSmoothness = 10f;
-    public float horizontalLimit = 36f;
-    public float minHeight = 1.5f;
-    public float maxHeight = 18f;
-    public Color crashTint = new Color(1f, 0.3f, 0.3f, 1f);
-    public float crashFlashDuration = 0.35f;
-    public float instabilityRecoverySpeed = 2.4f;
-    public float maxInstability = 0.85f;
+    [Header("Inclinación y suavizado")]
+    [Tooltip("Grados que se inclina el dron al moverse a un lado.")]
+    [Min(0f)]
+    [SerializeField] private float tiltAngle = 30f;
 
-    [Header("Control por inclinación (móvil)")]
-    [Tooltip("Grados de inclinación con los que el dron alcanza la velocidad máxima. Menos grados, más sensible.")]
-    public float fullTiltAngle = 20f;
-    [Tooltip("Grados alrededor de la postura inicial que se ignoran, para que el dron se quede quieto.")]
-    public float tiltDeadZone = 3f;
-    public bool invertTiltVertical = false;
+    [Tooltip("Rapidez con la que se inclina y se endereza. Más alto, más brusco.")]
+    [Min(0f)]
+    [SerializeField] private float tiltSmoothness = 8f;
+
+    [Tooltip("Rapidez con la que alcanza la velocidad pedida. Más bajo, más inercia.")]
+    [Min(0f)]
+    [SerializeField] private float movementSmoothness = 10f;
+
+    [Header("Límites de vuelo")]
+    [Tooltip("Distancia máxima a cada lado. Al empezar, nunca queda por debajo de 36.")]
+    [Min(0f)]
+    [SerializeField] private float horizontalLimit = 36f;
+
+    [Tooltip("Altura mínima de vuelo.")]
+    [Min(0f)]
+    [SerializeField] private float minHeight = 1.5f;
+
+    [Tooltip("Altura máxima de vuelo.")]
+    [Min(0f)]
+    [SerializeField] private float maxHeight = 18f;
+
+    [Header("Choque y desestabilización")]
+    [Tooltip("Color que toma el dron al chocar.")]
+    [SerializeField] private Color crashTint = new Color(1f, 0.3f, 0.3f, 1f);
+
+    [Tooltip("Segundos que dura ese color.")]
+    [Min(0f)]
+    [SerializeField] private float crashFlashDuration = 0.35f;
+
+    [Tooltip("Rapidez con la que se recupera tras el empujón del perseguidor.")]
+    [Min(0f)]
+    [SerializeField] private float instabilityRecoverySpeed = 2.4f;
+
+    [Tooltip("Fuerza máxima de ese empujón.")]
+    [Min(0f)]
+    [SerializeField] private float maxInstability = 0.85f;
 
     private bool isColliding;
     private Rigidbody rb;
-    private FlightControl flightControl;
-    private Vector2 pilotInput;
-    private int flightTouchId = -1;
-    private InputAction moveAction;
-    private Vector3 neutralGravity;
-    private ScreenOrientation calibratedOrientation;
-    private bool gyroCalibrated;
+    private DroneInput pilotInput;
     private Vector3 smoothedVelocity;
     private Vector2 instabilityInput;
-    private Renderer[] droneRenderers;
+    private DroneCrashFlash crashFlash;
     private CameraFollow cameraFollow;
     private Coroutine crashFlashRoutine;
     private DroneSkinController skinController;
 
-    public SpaceSoundController spaceSoundController;
-    public MovementSoundController movementSoundController;
-    public GameController gameController;
+    [Header("Referencias")]
+    [Tooltip("Sonido del turbo.")]
+    [SerializeField] private SpaceSoundController spaceSoundController;
 
+    [Tooltip("Sonidos al moverse en cada dirección.")]
+    [SerializeField] private MovementSoundController movementSoundController;
+
+    [Tooltip("Partida en curso. Sin ella el dron vuela sin pausa ni Game Over.")]
+    [SerializeField] private GameController gameController;
+
+    /// <summary>Velocidad de avance sin turbo.</summary>
+    public float ForwardSpeed => forwardSpeed;
+
+    /// <summary>Altura mínima de vuelo.</summary>
+    public float MinHeight => minHeight;
+
+    /// <summary>Altura máxima de vuelo.</summary>
+    public float MaxHeight => maxHeight;
+
+    /// <summary>Velocidad de avance con turbo.</summary>
     public float MaxForwardSpeed => forwardSpeed * Mathf.Max(1f, turboMultiplier);
+    /// <summary>Indica si el turbo está activo.</summary>
     public bool TurboActive { get; private set; }
 
+    /// <summary>Configura el Rigidbody, la skin y los controles.</summary>
     void Start()
     {
         horizontalLimit = Mathf.Max(horizontalLimit, 36f);
@@ -67,7 +110,7 @@ public class DroneController : MonoBehaviour
         rb.collisionDetectionMode = CollisionDetectionMode.Continuous;
         rb.constraints = RigidbodyConstraints.FreezeRotationX | RigidbodyConstraints.FreezeRotationY;
 
-        droneRenderers = GetComponentsInChildren<Renderer>(true);
+        crashFlash = new DroneCrashFlash(GetComponentsInChildren<Renderer>(true));
         cameraFollow = FindAnyObjectByType<CameraFollow>();
         skinController = GetComponent<DroneSkinController>();
         if (skinController == null)
@@ -75,31 +118,17 @@ public class DroneController : MonoBehaviour
             skinController = gameObject.AddComponent<DroneSkinController>();
         }
 
-        flightControl = RunSettings.Control;
-        skinController.ApplySkin(PlayerPrefs.GetInt(SkinKey, 0));
+        skinController.ApplySkin(RunSettings.Skin);
 
-        switch (flightControl)
+        if (!TryGetComponent(out pilotInput))
         {
-            case FlightControl.Touch:
-                EnhancedTouchSupport.Enable();
-                break;
-            case FlightControl.Gyroscope:
-                EnableTiltSensor();
-                break;
-            default:
-                moveAction = InputSystem.actions.FindAction("Player/Move", throwIfNotFound: true);
-                break;
+            pilotInput = gameObject.AddComponent<DroneInput>();
         }
+
+        pilotInput.Initialize(RunSettings.Control, gameController);
     }
 
-    void OnDestroy()
-    {
-        if (flightControl == FlightControl.Touch)
-        {
-            EnhancedTouchSupport.Disable();
-        }
-    }
-
+    /// <summary>Mueve e inclina el dron en el paso de física. Quieto si ha chocado o la partida está parada.</summary>
     void FixedUpdate()
     {
         if (isColliding)
@@ -115,46 +144,31 @@ public class DroneController : MonoBehaviour
             return;
         }
 
-        Vector2 input = Vector2.ClampMagnitude(pilotInput + instabilityInput, 1f);
+        Vector2 input = Vector2.ClampMagnitude(pilotInput.Direction + instabilityInput, 1f);
         instabilityInput = Vector2.Lerp(instabilityInput, Vector2.zero, instabilityRecoverySpeed * Time.fixedDeltaTime);
 
         MoveDrone(input);
         RotateDrone(input.x);
     }
 
+    /// <summary>Lee el control y actualiza el turbo y los sonidos.</summary>
     void Update()
     {
         if (isColliding || (gameController != null && !gameController.IsPlaying))
         {
             TurboActive = false;
-            flightTouchId = -1;
-            RecenterGyroscope();
+            pilotInput.Release();
             movementSoundController?.StopMovementSounds();
             spaceSoundController?.StopSpaceSound();
             return;
         }
 
-        switch (flightControl)
-        {
-            case FlightControl.Touch:
-                pilotInput = ReadTouchInput();
-                break;
-            case FlightControl.Gyroscope:
-                pilotInput = ReadTiltInput();
-                break;
-            default:
-                Vector2 target = moveAction.ReadValue<Vector2>();
-                // Mantener la respuesta progresiva de los ejes de teclado.
-                pilotInput = moveAction.activeControl?.device is Keyboard
-                    ? Vector2.MoveTowards(pilotInput, target, 3f * Time.deltaTime)
-                    : target;
-                break;
-        }
-
-        TurboActive = Keyboard.current?.spaceKey.isPressed == true;
-        HandleMovementSounds(pilotInput.x, pilotInput.y);
+        pilotInput.Read();
+        TurboActive = pilotInput.TurboPressed;
+        HandleMovementSounds(pilotInput.Direction.x, pilotInput.Direction.y);
     }
 
+    /// <summary>Choque con un colisionador sólido.</summary>
     void OnCollisionEnter(Collision collision)
     {
         if (IsDangerousHit(collision.transform))
@@ -163,6 +177,7 @@ public class DroneController : MonoBehaviour
         }
     }
 
+    /// <summary>Choque con un drone, cuyos colisionadores son activadores.</summary>
     void OnTriggerEnter(Collider other)
     {
         if (IsDangerousHit(other.transform))
@@ -171,12 +186,17 @@ public class DroneController : MonoBehaviour
         }
     }
 
+    /// <summary>Toma la postura actual del móvil como punto de reposo.</summary>
     public void RecenterGyroscope()
     {
-        gyroCalibrated = false;
-        pilotInput = Vector2.zero;
+        if (pilotInput != null)
+        {
+            pilotInput.Recenter();
+        }
     }
 
+    /// <summary>Empuja el dron, como cuando pasa cerca el perseguidor.</summary>
+    /// <param name="impulse">Empuje que se suma a la dirección.</param>
     public void ApplyInstability(Vector2 impulse)
     {
         if (isColliding)
@@ -187,6 +207,7 @@ public class DroneController : MonoBehaviour
         instabilityInput = Vector2.ClampMagnitude(instabilityInput + impulse, maxInstability);
     }
 
+    /// <summary>Detiene el dron, lanza los efectos y termina la partida.</summary>
     private void Crash()
     {
         if (isColliding)
@@ -206,10 +227,11 @@ public class DroneController : MonoBehaviour
             StopCoroutine(crashFlashRoutine);
         }
 
-        crashFlashRoutine = StartCoroutine(CrashFlashRoutine());
+        crashFlashRoutine = StartCoroutine(crashFlash.Run(crashTint, crashFlashDuration));
         gameController?.EndGame();
     }
 
+    /// <summary>Indica si lo tocado, o alguno de sus padres, es un obstáculo o un edificio.</summary>
     private bool IsDangerousHit(Transform hitTransform)
     {
         Transform current = hitTransform;
@@ -241,98 +263,7 @@ public class DroneController : MonoBehaviour
         return false;
     }
 
-    private void EnableTiltSensor()
-    {
-        if (GravitySensor.current != null)
-        {
-            InputSystem.EnableDevice(GravitySensor.current);
-        }
-        else if (Accelerometer.current != null)
-        {
-            InputSystem.EnableDevice(Accelerometer.current);
-        }
-    }
-
-    // El Input System entrega la gravedad ya orientada según la pantalla (vale para los dos modos horizontales).
-    private Vector3 ReadGravity()
-    {
-        if (GravitySensor.current != null)
-        {
-            return GravitySensor.current.gravity.ReadValue();
-        }
-
-        if (Accelerometer.current != null)
-        {
-            return Accelerometer.current.acceleration.ReadValue();
-        }
-
-        return Vector3.zero;
-    }
-
-    private Vector2 ReadTiltInput()
-    {
-        Vector3 gravity = ReadGravity();
-        if (gravity.sqrMagnitude < 0.25f) // El sensor todavía no ha dado datos.
-        {
-            return Vector2.zero;
-        }
-
-        if (!gyroCalibrated || calibratedOrientation != Screen.orientation)
-        {
-            neutralGravity = gravity;
-            calibratedOrientation = Screen.orientation;
-            gyroCalibrated = true;
-        }
-
-        Vector2 input = TiltToInput(gravity.normalized, neutralGravity.normalized, fullTiltAngle, tiltDeadZone);
-        if (invertTiltVertical)
-        {
-            input.y = -input.y;
-        }
-
-        return input;
-    }
-
-    // Inclinar a los lados mueve en horizontal; alejar o acercar el borde superior sube o baja.
-    private static Vector2 TiltToInput(Vector3 gravity, Vector3 neutral, float fullAngle, float deadZone)
-    {
-        float roll = Mathf.Asin(Mathf.Clamp(gravity.x, -1f, 1f)) * Mathf.Rad2Deg;
-        float neutralRoll = Mathf.Asin(Mathf.Clamp(neutral.x, -1f, 1f)) * Mathf.Rad2Deg;
-        float pitch = Mathf.Atan2(-gravity.y, -gravity.z) * Mathf.Rad2Deg;
-        float neutralPitch = Mathf.Atan2(-neutral.y, -neutral.z) * Mathf.Rad2Deg;
-
-        return new Vector2(
-            TiltAxis(roll - neutralRoll, fullAngle, deadZone),
-            TiltAxis(Mathf.DeltaAngle(pitch, neutralPitch), fullAngle, deadZone));
-    }
-
-    private static float TiltAxis(float angle, float fullAngle, float deadZone)
-    {
-        float amount = Mathf.InverseLerp(deadZone, Mathf.Max(deadZone + 1f, fullAngle), Mathf.Abs(angle));
-        return Mathf.Sign(angle) * amount;
-    }
-
-    private Vector2 ReadTouchInput()
-    {
-        foreach (Touch touch in Touch.activeTouches)
-        {
-            if (flightTouchId == -1 && touch.began &&
-                (gameController == null || !gameController.IsFlightButtonUnder(touch.startScreenPosition)))
-            {
-                flightTouchId = touch.touchId;
-            }
-
-            if (touch.touchId == flightTouchId && touch.isInProgress)
-            {
-                float radius = Mathf.Max(1f, Mathf.Min(Screen.width, Screen.height) * 0.15f);
-                return Vector2.ClampMagnitude((touch.screenPosition - touch.startScreenPosition) / radius, 1f);
-            }
-        }
-
-        flightTouchId = -1;
-        return Vector2.zero;
-    }
-
+    /// <summary>Calcula la velocidad hacia la posición siguiente sin salir de los límites.</summary>
     private void MoveDrone(Vector2 input)
     {
         float speed = TurboActive ? MaxForwardSpeed : forwardSpeed;
@@ -347,6 +278,7 @@ public class DroneController : MonoBehaviour
         rb.linearVelocity = (nextPosition - rb.position) / Time.fixedDeltaTime;
     }
 
+    /// <summary>Inclina el dron hacia el lado al que se mueve.</summary>
     private void RotateDrone(float horizontalInput)
     {
         float targetTilt = -horizontalInput * tiltAngle;
@@ -356,35 +288,14 @@ public class DroneController : MonoBehaviour
         rb.angularVelocity = new Vector3(0f, 0f, rollStep * Mathf.Deg2Rad / Time.fixedDeltaTime);
     }
 
+    /// <summary>Elige el sonido según la dirección y avisa del turbo.</summary>
     private void HandleMovementSounds(float horizontalInput, float verticalInput)
     {
-        float movementIntensity = Mathf.Clamp01(new Vector2(horizontalInput, verticalInput).magnitude);
-
-        if (horizontalInput < -0.1f)
-        {
-            movementSoundController?.PlaySound(movementSoundController.aSound);
-        }
-        else if (horizontalInput > 0.1f)
-        {
-            movementSoundController?.PlaySound(movementSoundController.dSound);
-        }
-        else if (verticalInput > 0.1f)
-        {
-            movementSoundController?.PlaySound(movementSoundController.wSound);
-        }
-        else if (verticalInput < -0.1f)
-        {
-            movementSoundController?.PlaySound(movementSoundController.sSound);
-        }
-        else
-        {
-            movementSoundController?.StopMovementSounds();
-        }
-
-        movementSoundController?.SetMovementState(movementIntensity, TurboActive);
+        movementSoundController?.SetInput(new Vector2(horizontalInput, verticalInput), TurboActive);
         spaceSoundController?.SetBoostActive(TurboActive);
     }
 
+    /// <summary>Deja el dron quieto y en silencio.</summary>
     private void StopMovement()
     {
         smoothedVelocity = Vector3.Lerp(smoothedVelocity, Vector3.zero, Time.fixedDeltaTime * 4f);
@@ -392,31 +303,5 @@ public class DroneController : MonoBehaviour
         rb.angularVelocity = Vector3.zero;
         movementSoundController?.StopMovementSounds();
         spaceSoundController?.StopSpaceSound();
-    }
-
-    private IEnumerator CrashFlashRoutine()
-    {
-        Color[] originalColors = new Color[droneRenderers.Length];
-
-        for (int i = 0; i < droneRenderers.Length; i++)
-        {
-            if (droneRenderers[i] != null && droneRenderers[i].material.HasProperty("_Color"))
-            {
-                originalColors[i] = droneRenderers[i].material.color;
-                droneRenderers[i].material.color = crashTint;
-            }
-        }
-
-        yield return new WaitForSecondsRealtime(crashFlashDuration);
-
-        for (int i = 0; i < droneRenderers.Length; i++)
-        {
-            if (droneRenderers[i] != null && droneRenderers[i].material.HasProperty("_Color"))
-            {
-                droneRenderers[i].material.color = originalColors[i];
-            }
-        }
-
-        crashFlashRoutine = null;
     }
 }

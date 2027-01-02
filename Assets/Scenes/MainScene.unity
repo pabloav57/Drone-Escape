@@ -129,6 +129,7 @@ GameObject:
   m_Component:
   - component: {fileID: 11024073}
   - component: {fileID: 11024072}
+  - component: {fileID: 11024074}
   m_Layer: 0
   m_Name: MainMenu
   m_TagString: Untagged
@@ -149,12 +150,10 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   difficultyDropdown: {fileID: 1870691442}
-  skinDropdown: {fileID: 654157685}
   modeDropdown: {fileID: 210120998}
   startMenu: {fileID: 540453033}
   controlStatusText: {fileID: 1901220534}
   bestScoreText: {fileID: 1654687574}
-  skinPreviewText: {fileID: 1655978254}
   modePreviewText: {fileID: 1148018704}
   transitionOverlay: {fileID: 1732082920}
   transitionDuration: 0.35
@@ -167,6 +166,20 @@ MonoBehaviour:
   controlButton: {fileID: 527955582}
   settingsButton: {fileID: 380356038}
   menuBackdrop: {fileID: 1230442271}
+--- !u!114 &11024074
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 11024071}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6584c99762245654e92db15aedf141eb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MenuSkinSelector
+  skinDropdown: {fileID: 654157685}
+  skinPreviewText: {fileID: 1655978254}
 --- !u!4 &11024073
 Transform:
   m_ObjectHideFlags: 0

@@ -41,7 +41,7 @@ internal class RunObjective
         }
         else if (mode != FlightMode.Pursuit)
         {
-            scoreTarget = tuning.targetScore + Mathf.Max(0, difficulty) * settings.TargetScorePerLevel;
+            scoreTarget = Mathf.Max(1, tuning.targetScore + Mathf.Max(0, difficulty) * settings.TargetScorePerLevel);
             timeTarget = tuning.targetTime;
         }
 

@@ -63,7 +63,7 @@ public class DifficultySettings : ScriptableObject
 
         [Header("Meta de cada etapa (no se usa en Persecución)")]
         [Tooltip("Obstáculos que hay que superar en la dificultad más baja.")]
-        [Min(0)] public int targetScore = 50;
+        [Min(1)] public int targetScore = 50;
 
         [Tooltip("Segundos de vuelo con los que también se supera la etapa.")]
         [Min(1f)] public float targetTime = 60f;
